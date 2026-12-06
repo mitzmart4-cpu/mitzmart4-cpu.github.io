@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deck account</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand"><span class="dot"></span>Deck</div>
+    <nav id="nav" class="hidden">
+      <a href="#/overview" data-page="overview">Overview</a>
+      <a href="#/chats" data-page="chats">Chats</a>
+      <a href="#/activity" data-page="activity">Activity</a>
+    </nav>
+    <div class="who hidden" id="who"><span id="whoEmail"></span><button class="ghost small" id="signOut">Sign out</button></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- Signed out: sign in / create an account -->
+  <section id="authView" class="auth hidden">
+    <h1>Your calculator's account</h1>
+    <p class="sub">Your balance, chats and Deck passcode live here.</p>
+    <div class="card">
+      <div class="tabs"><button id="tabIn" class="on" type="button">Sign in</button><button id="tabUp" type="button">Create account</button></div>
+      <form id="authForm">
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="email" required>
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" minlength="8" required>
+        <div class="row" style="margin-top:16px">
+          <button type="submit" id="authBtn">Sign in</button>
+          <a href="#" id="forgot" class="muted">Forgot password?</a>
+        </div>
+        <div class="msg" id="authMsg"></div>
+      </form>
+    </div>
+    <p class="muted" id="codeNote"></p>
+  </section>
+
+  <!-- Choosing a new password (from the reset email) -->
+  <section id="resetView" class="auth hidden">
+    <h1>New password</h1>
+    <div class="card">
+      <form id="resetForm">
+        <label for="newPassword">New password (8+ characters)</label>
+        <input id="newPassword" type="password" autocomplete="new-password" minlength="8" required>
+        <div class="row" style="margin-top:16px"><button type="submit">Save password</button></div>
+        <div class="msg" id="resetMsg"></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- Signed in -->
+  <section id="overview" class="page hidden"></section>
+  <section id="chats" class="page hidden"></section>
+  <section id="chat" class="page hidden"></section>
+  <section id="activity" class="page hidden"></section>
+</main>
+
+<script src="/config.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
