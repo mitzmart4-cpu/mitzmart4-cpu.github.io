@@ -38,8 +38,11 @@ const sb = {
   async signIn(email, password) { saveSession(fromTokens(await authCall("POST", "/token?grant_type=password", { email, password }))); },
   async signUp(email, password) {
     const r = await authCall("POST", "/signup?redirect_to=" + encodeURIComponent(location.origin + "/"), { email, password });
-    if (r.access_token) saveSession(fromTokens(r));
-    return !!r.access_token;
+    if (r.access_token) { saveSession(fromTokens(r)); return "in"; }
+    // Email already registered: Supabase sends no email and returns a stand-in user with no identities.
+    const ids = (r.user ?? r).identities;
+    if (Array.isArray(ids) && ids.length === 0) return "exists";
+    return "confirm";
   },
   async recover(email) { await authCall("POST", "/recover?redirect_to=" + encodeURIComponent(location.origin + "/"), { email }); },
   async setPassword(password) { await authCall("PUT", "/user", { password }, await accessToken()); },
@@ -128,7 +131,11 @@ $("authForm").onsubmit = async e => {
   $("authBtn").disabled = true;
   try {
     if (signUp) {
-      if (!(await sb.signUp(email, password)))
+      const r = await sb.signUp(email, password);
+      if (r === "exists") {
+        setTab(false); // switch to Sign in, keeping the email typed in
+        setMsg($("authMsg"), "This email already has an account. Sign in instead (or use Forgot password?).", "bad");
+      } else if (r === "confirm")
         setMsg($("authMsg"), "Check your email: click the link in it to confirm your account.", "ok");
     } else await sb.signIn(email, password);
     route();
