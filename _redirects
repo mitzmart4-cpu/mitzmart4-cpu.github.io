@@ -1,0 +1,2 @@
+# Cloudflare: the calculator QR code opens /L/ABCD2345; serve the app there (it reads the code from the path).
+/L/* / 200

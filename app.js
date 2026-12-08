@@ -1,10 +1,12 @@
 "use strict";
-// The Deck account website: sign in / create an account, link a calculator, balance and top-ups,
-// each calculator's Deck passcode (see it, change it, its history), chats, and activity.
+// My ThinkCalc (my.thinkcalc.co.uk): sign in / create an account, link a calculator, balance and
+// top-ups, each calculator's Deck passcode (see it, change it, its history), chats, and activity.
 // Plain JavaScript; talks to the "web" edge function with the signed-in user's token.
+// Looks: style.css (the store's design system). Pixel screens: lcd/lcd.js (the store's LCD engine).
 
 const { SUPABASE_URL, SUPABASE_ANON_KEY } = window.DECK_CONFIG;
 const $ = id => document.getElementById(id);
+const AI = "ChatGPT";
 
 // ---- Sign-in (Supabase Auth's REST API directly; no third-party script) ----
 const AUTH = SUPABASE_URL + "/auth/v1";
@@ -63,24 +65,64 @@ function h(tag, attrs, ...kids) {
     el.appendChild(typeof kid === "string" || typeof kid === "number" ? document.createTextNode(String(kid)) : kid);
   return el;
 }
+
+// Line icons (the store's set: 24px grid, 1.75 stroke). Fixed strings only.
+const ICONS = {
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  "arrow-right": '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  "chevron-left": '<path d="m15 6-6 6 6 6"/>',
+  "chevron-right": '<path d="m9 6 6 6-6 6"/>',
+  "chevron-down": '<path d="m6 9 6 6 6-6"/>',
+  calc: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><rect x="8" y="6" width="8" height="4" rx=".8"/><path d="M8.5 13.5h.01M12 13.5h.01M15.5 13.5h.01M8.5 17h.01M12 17h.01M15.5 17h.01"/>',
+  chat: '<path d="M5 5h14v10H10l-5 4V5Z"/><path d="M9 9h6M9 12h4"/>',
+  coin: '<circle cx="12" cy="12" r="8.5"/><path d="M14.5 8.5a3 3 0 0 0-5 2.2V16h6M8.5 13h5"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
+  plus: '<path d="M12 6v12M6 12h12"/>',
+  gift: '<rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3 9h18M12 9v11M12 9c-2-4-6-4-6-1.5S9.5 9 12 9Zm0 0c2-4 6-4 6-1.5S14.5 9 12 9Z"/>',
+  spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8"/><rect x="13" y="13" width="7" height="7" rx="1.8"/>',
+  pulse: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+  pin: '<path d="M9 4h6l-1 5 3 3H7l3-3-1-5Z"/><path d="M12 15v5"/>',
+  trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/>',
+  pencil: '<path d="M4 20l4-1 11-11-3-3L5 16l-1 4Z"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
+  "eye-off": '<path d="M3 3l18 18"/><path d="M10.6 6A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3 3.8M6.6 6.6C4 8.3 2.5 12 2.5 12S6 18.5 12 18.5c1.7 0 3.2-.5 4.4-1.2"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  unlink: '<path d="M9 15l-2 2a3 3 0 0 1-4-4l3-3a3 3 0 0 1 4 0"/><path d="M15 9l2-2a3 3 0 0 1 4 4l-3 3a3 3 0 0 1-4 0"/><path d="M4 4l2 2M18 18l2 2"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+};
+function icon(name) {
+  const t = document.createElement("template");
+  t.innerHTML = `<svg class="icon icon--${name}" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONS[name] || ""}</svg>`;
+  return t.content.firstChild;
+}
+for (const el of document.querySelectorAll("[data-icon]")) el.replaceWith(icon(el.dataset.icon));
+$("year").textContent = new Date().getFullYear();
+
 const pounds = micro => "£" + (Number(micro) / 1e6).toFixed(2);
 function pence(micro) {
   const p = Number(micro) / 1e4;
+  if (!p) return "0p";
   if (p < 0.01) return "<0.01p";
   if (p < 10) return p.toFixed(2) + "p";
   if (p < 100) return p.toFixed(1) + "p";
   return pounds(micro);
 }
+const money = micro => Number(micro) < 1e6 ? pence(micro) : pounds(micro);
 const when = s => s ? new Date(s).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "never";
 const ago = secs => {
   const d = Date.now() / 1000 - secs;
-  if (d < 60) return "now";
-  if (d < 3600) return Math.floor(d / 60) + "m";
-  if (d < 86400) return Math.floor(d / 3600) + "h";
-  if (d < 7 * 86400) return Math.floor(d / 86400) + "d";
+  if (d < 60) return "just now";
+  if (d < 3600) return Math.floor(d / 60) + "m ago";
+  if (d < 86400) return Math.floor(d / 3600) + "h ago";
+  if (d < 7 * 86400) return Math.floor(d / 86400) + "d ago";
   return new Date(secs * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 };
-function setMsg(el, text, kind) { el.textContent = text || ""; el.className = "msg" + (kind ? " " + kind : ""); }
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+function setMsg(el, text, kind) { el.textContent = text || ""; el.className = "form-msg" + (kind ? " form-msg--" + kind : ""); }
+function busy(btn, on) { btn.disabled = on; btn.classList.toggle("is-loading", on); }
+function announce(t) { const a = $("announcer"); a.textContent = ""; requestAnimationFrame(() => { a.textContent = t; }); }
 
 async function api(method, path, body) {
   const res = await fetch(`${SUPABASE_URL}/functions/v1/web${path}`, {
@@ -94,10 +136,66 @@ async function api(method, path, body) {
   return json;
 }
 
-// A link code from the calculator's QR code (…/link?code=ABCD-2345) is kept until it's used.
+// A pixel screen, drawn by the store's LCD engine (lcd/lcd.js). scene: a named scene; data: its data-* values.
+function lcdScreen(scene, w, hgt, data = {}, label = "") {
+  const scr = h("tc-screen", { class: "lcd", scene, width: String(w), height: String(hgt), style: `aspect-ratio:${w}/${hgt}`,
+                              role: label ? "img" : null, "aria-label": label || null, "aria-hidden": label ? null : "true" },
+    h("canvas", { width: String(w), height: String(hgt) }));
+  for (const [k, v] of Object.entries(data)) scr.setAttribute("data-" + k, v);
+  return h("div", { class: "lcd-panel" }, h("div", { class: "lcd-panel__inner" }, scr));
+}
+// The balance as the calculator's big pixel digits (the store's "credit" screen), wide enough for the amount.
+const balanceScreen = micro => { const a = pounds(micro); return lcdScreen("credit", Math.max(112, a.length * 18 + 4), 44, { amount: a, label: "BALANCE" }, `Balance: ${a}`); };
+
+// Fades sections in as they scroll into view (CSS skips it for reduced motion).
+const io = "IntersectionObserver" in window
+  ? new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } }, { threshold: 0.08 })
+  : null;
+function reveal(root = document) {
+  root.querySelectorAll("[data-reveal]:not(.is-in)").forEach((el, i) => {
+    if (!el.style.getPropertyValue("--d")) el.style.setProperty("--d", String(Math.min(i, 6)));
+    io ? io.observe(el) : el.classList.add("is-in");
+  });
+}
+
+// Header goes glassy once the page scrolls.
+const header = $("header");
+const stick = () => header.classList.toggle("is-stuck", scrollY > 4);
+addEventListener("scroll", stick, { passive: true });
+stick();
+
+// ---- Dialogs (instead of the browser's confirm / prompt) ----
+function dialog({ title, text, ok = "OK", danger = false, input = null }) {
+  return new Promise(resolve => {
+    const dlg = $("dialog");
+    const field = input ? h("input", { class: "input", id: "dialogInput", maxlength: String(input.max || 80), autocomplete: "off" }) : null;
+    if (field) field.value = input.value || "";
+    let result = input ? null : false;
+    const okBtn = h("button", { class: "btn btn--sm" + (danger ? " btn--danger-solid" : ""), type: "submit" }, ok);
+    const cancel = h("button", { class: "btn btn--ghost btn--sm", type: "button", onclick: () => dlg.close() }, "Cancel");
+    const form = h("form", { class: "card" },
+      h("h2", { class: "h3", id: "dialogTitle" }, title),
+      text ? h("p", {}, text) : null,
+      field ? h("div", { class: "field" }, h("label", { for: "dialogInput" }, input.label), field) : null,
+      h("div", { class: "dialog__actions" }, cancel, okBtn));
+    form.addEventListener("submit", e => {
+      e.preventDefault();
+      if (field && !field.value.trim()) return field.focus();
+      result = field ? field.value.trim() : true;
+      dlg.close();
+    });
+    dlg.setAttribute("aria-labelledby", "dialogTitle");
+    dlg.replaceChildren(form);
+    dlg.addEventListener("close", () => resolve(result), { once: true });
+    dlg.showModal();
+    (field || (danger ? cancel : okBtn)).focus();
+    if (field) field.select();
+  });
+}
+
+// A link code from the calculator's QR code (…/L/ABCD2345 or …/link?code=ABCD-2345) is kept until it's used.
 (() => {
   const q = new URLSearchParams(location.search);
-  // The calculator's QR code opens /L/ABCD2345 (hosts that send every path to this page).
   const qr = location.pathname.match(/^\/L\/([A-Za-z0-9]{4})([A-Za-z0-9]{4})\/?$/i);
   if (qr) {
     sessionStorage.setItem("deck_code", (qr[1] + "-" + qr[2]).toUpperCase());
@@ -110,16 +208,24 @@ async function api(method, path, body) {
 })();
 const pendingCode = () => sessionStorage.getItem("deck_code") || "";
 
+// Back from Stripe Checkout: ?topup=done or ?topup=cancelled.
+let topupResult = new URLSearchParams(location.search).get("topup");
+if (topupResult) history.replaceState(null, "", location.pathname + location.hash);
+
 // ---------------------------------------------------------------------------
 // Signing in
 // ---------------------------------------------------------------------------
 let signUp = false;
 function setTab(up) {
   signUp = up;
-  $("tabIn").classList.toggle("on", !up);
-  $("tabUp").classList.toggle("on", up);
+  $("tabIn").setAttribute("aria-selected", String(!up));
+  $("tabUp").setAttribute("aria-selected", String(up));
+  $("authTitle").textContent = up ? "Create your account" : "Welcome back";
+  $("authSub").textContent = up ? "One account holds the balance, chats and passcode for every ThinkCalc you own."
+                                : "Sign in with the email you used for your ThinkCalc.";
   $("authBtn").textContent = up ? "Create account" : "Sign in";
   $("password").autocomplete = up ? "new-password" : "current-password";
+  $("pwHint").hidden = !up;
   $("forgot").classList.toggle("hidden", up);
   setMsg($("authMsg"), "");
 }
@@ -128,331 +234,457 @@ $("tabUp").onclick = () => setTab(true);
 $("authForm").onsubmit = async e => {
   e.preventDefault();
   const email = $("email").value.trim(), password = $("password").value;
-  $("authBtn").disabled = true;
+  if (!/^\S+@\S+\.\S+$/.test(email)) { $("email").focus(); return setMsg($("authMsg"), "Type your email address.", "err"); }
+  if (password.length < (signUp ? 8 : 1)) { $("password").focus(); return setMsg($("authMsg"), signUp ? "Use at least 8 characters for your password." : "Type your password.", "err"); }
+  busy($("authBtn"), true);
   try {
     if (signUp) {
       const r = await sb.signUp(email, password);
       if (r === "exists") {
         setTab(false); // switch to Sign in, keeping the email typed in
-        setMsg($("authMsg"), "This email already has an account. Sign in instead (or use Forgot password?).", "bad");
+        setMsg($("authMsg"), "This email already has an account. Sign in instead, or use Forgot password?", "err");
       } else if (r === "confirm")
         setMsg($("authMsg"), "Check your email: click the link in it to confirm your account.", "ok");
     } else await sb.signIn(email, password);
     route();
-  } catch (err) { setMsg($("authMsg"), err.message, "bad"); }
-  $("authBtn").disabled = false;
+  } catch (err) { setMsg($("authMsg"), err.message, "err"); }
+  busy($("authBtn"), false);
 };
-$("forgot").onclick = async e => {
-  e.preventDefault();
+$("forgot").onclick = async () => {
   const email = $("email").value.trim();
-  if (!email) return setMsg($("authMsg"), "Type your email first.", "bad");
+  if (!email) { $("email").focus(); return setMsg($("authMsg"), "Type your email first, then press Forgot password? again.", "err"); }
   try {
     await sb.recover(email);
     setMsg($("authMsg"), "Check your email for a link to choose a new password.", "ok");
-  } catch (err) { setMsg($("authMsg"), err.message, "bad"); }
+  } catch (err) { setMsg($("authMsg"), err.message, "err"); }
 };
 $("resetForm").onsubmit = async e => {
   e.preventDefault();
+  if ($("newPassword").value.length < 8) return setMsg($("resetMsg"), "Use at least 8 characters.", "err");
   try { await sb.setPassword($("newPassword").value); }
-  catch (err) { return setMsg($("resetMsg"), err.message, "bad"); }
+  catch (err) { return setMsg($("resetMsg"), err.message, "err"); }
   resetting = false;
   route();
 };
-$("signOut").onclick = async () => { await sb.signOut(); route(); };
+$("signOut").onclick = async () => { await sb.signOut(); history.replaceState(null, "", location.pathname); route(); };
 
 let resetting = false;
 
 // ---------------------------------------------------------------------------
 // Pages
 // ---------------------------------------------------------------------------
-function show(id) {
-  for (const el of document.querySelectorAll(".page, #authView, #resetView")) el.classList.add("hidden");
-  $(id).classList.remove("hidden");
-  const page = id === "chat" ? "chats" : id;
-  for (const a of document.querySelectorAll("#nav a")) a.classList.toggle("on", a.dataset.page === page);
+const view = $("view");
+let renderId = 0; // a newer page replaces an older one still loading
+
+function showSection(id) {
+  for (const s of ["authView", "resetView", "app"]) $(s).classList.toggle("hidden", s !== id);
+  reveal($(id));
+}
+function setNav(page) {
+  for (const a of document.querySelectorAll("[data-nav] a"))
+    a.dataset.page === page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+}
+function render(title, ...kids) {
+  document.title = title ? `${title} · My ThinkCalc` : "My ThinkCalc";
+  view.replaceChildren(...kids);
+  reveal(view);
+}
+function loading() {
+  view.replaceChildren(h("div", { class: "skeleton", "aria-label": "Loading", role: "status" }, h("div"), h("div")));
+}
+function pageHead(eyebrow, title, lede, side) {
+  const text = h("div", { class: "page-head", style: "margin:0" },
+    h("p", { class: "eyebrow", "data-reveal": "" }, eyebrow),
+    h("h1", { class: "h1", "data-reveal": "" }, title),
+    lede ? h("p", { class: "lede", "data-reveal": "" }, lede) : null);
+  return side ? h("div", { class: "page-head page-head--row" }, text, side) : h("div", { class: "page-head" }, text);
+}
+function errorCard(e) {
+  return h("div", { class: "card error-card", role: "alert" },
+    h("h2", { class: "h3" }, "Something went wrong"),
+    h("p", { class: "form-msg form-msg--err" }, e.message || String(e)),
+    h("div", {}, h("button", { class: "btn btn--ghost btn--sm", type: "button", onclick: () => route() }, "Try again")));
 }
 
 function route() {
   const inside = !!session && !resetting;
-  $("nav").classList.toggle("hidden", !inside);
+  for (const n of document.querySelectorAll("[data-nav]")) n.classList.toggle("hidden", !inside);
   $("who").classList.toggle("hidden", !inside);
-  if (resetting) return show("resetView");
+  $("guest").classList.toggle("hidden", inside);
+  if (resetting) { document.title = "New password · My ThinkCalc"; return showSection("resetView"); }
   if (!session) {
-    $("codeNote").textContent = pendingCode()
-      ? `Sign in or create an account to link your calculator (code ${pendingCode()}).` : "";
-    return show("authView");
+    const code = pendingCode();
+    $("codeNote").classList.toggle("hidden", !code);
+    if (code) $("codeNote").replaceChildren(icon("link"),
+      h("span", {}, "Sign in or create an account to link your calculator: ", h("b", {}, code)));
+    document.title = "Sign in · My ThinkCalc";
+    return showSection("authView");
   }
   $("whoEmail").textContent = session.user?.email ?? "";
+  showSection("app");
   const [, page, arg] = (location.hash || "#/overview").split("/");
-  if (page === "chats" && arg) return showChat(arg);
-  if (page === "chats") return showChats();
-  if (page === "activity") return showActivity();
-  return showOverview();
+  const id = ++renderId;
+  if (page === "chats" && arg) { setNav("chats"); return showChat(arg, id); }
+  if (page === "chats") { setNav("chats"); return showChats(id); }
+  if (page === "activity") { setNav("activity"); return showActivity(id); }
+  setNav("overview");
+  return showOverview(id);
 }
-window.addEventListener("hashchange", route);
-
-function errorBox(target, e) {
-  target.replaceChildren(h("div", { class: "card" }, h("p", { class: "msg bad" }, e.message || String(e))));
-}
+addEventListener("hashchange", () => { route(); scrollTo({ top: 0 }); });
 
 // ---- Overview: link, balance, calculators (with their Deck passcode) ----
-async function showOverview() {
-  const box = $("overview");
-  show("overview");
+async function showOverview(id) {
+  loading();
   let s;
-  try { s = await api("GET", "/summary"); } catch (e) { return errorBox(box, e); }
-  const parts = [h("h1", {}, "Overview"), h("p", { class: "sub" }, "Your balance is shared by all your calculators.")];
-  if (!s.devices.length || pendingCode()) parts.push(linkCard(!s.devices.length));
-  parts.push(h("div", { class: "grid2" }, balanceCard(s), weekCard(s)));
-  for (const d of s.devices) parts.push(deviceCard(d));
-  if (s.devices.length && !pendingCode()) parts.push(linkCard(false));
-  box.replaceChildren(...parts);
+  try { s = await api("GET", "/summary"); } catch (e) { if (id === renderId) render("Overview", errorCard(e)); return; }
+  if (id !== renderId) return;
+  const n = s.devices.length;
+  const tiles = [];
+  if (topupResult) tiles.push(topupNote(topupResult));
+  if (!n || pendingCode()) tiles.push(linkTile(!n));
+  tiles.push(balanceTile(s), weekTile(s));
+  for (const d of s.devices) tiles.push(deviceTile(d, n === 1));
+  if (n && !pendingCode()) tiles.push(linkTile(false));
+  render("Overview",
+    pageHead("Overview", n ? "Your ThinkCalc" : "Welcome to ThinkCalc",
+      n > 1 ? `${n} calculators on this account, sharing one balance.` : n ? "Your balance, chats and passcode, all in one place."
+        : "Link your calculator to start asking. Your balance, chats and passcode all live here."),
+    h("div", { class: "bento" }, ...tiles));
+  // After paying, Stripe's confirmation can land a moment later: look again once.
+  if (topupResult === "done") setTimeout(() => { if (id === renderId) route(); }, 4000);
+  topupResult = null;
 }
 
-function linkCard(first) {
-  const input = h("input", { class: "code", maxlength: "9", placeholder: "ABCD-2345", autocomplete: "off", spellcheck: "false" });
+function topupNote(result) {
+  const done = result === "done";
+  return h("div", { class: "card tile tile--12", role: "status", "data-reveal": "" },
+    h("div", { class: "tile__title" },
+      h("span", { class: "tile__icon" }, icon(done ? "check" : "coin")),
+      h("div", {}, h("h2", { class: "h4" }, done ? "Payment received. Thank you!" : "Top-up cancelled"),
+        h("span", { class: "tile__sub" }, done ? "Your balance updates in a few seconds." : "You weren't charged."))));
+}
+
+function linkTile(first) {
+  const input = h("input", { class: "input input--code", id: "linkCode", maxlength: "9", placeholder: "ABCD-2345", autocomplete: "off",
+                             autocapitalize: "characters", spellcheck: "false", "aria-describedby": "linkMsg" });
   input.value = pendingCode();
-  const msg = h("div", { class: "msg" });
-  const btn = h("button", {}, "Link");
+  const msg = h("p", { class: "form-msg", id: "linkMsg", role: "status" });
+  const btn = h("button", { class: "btn btn--block", type: "submit" }, icon("link"), "Link calculator");
   input.addEventListener("input", () => {
     const v = input.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
     input.value = v.length > 4 ? v.slice(0, 4) + "-" + v.slice(4) : v;
   });
-  btn.onclick = async () => {
-    btn.disabled = true;
+  const form = h("form", { class: "link-form" },
+    h("label", { class: "label", for: "linkCode" }, "Link code"), input, btn, msg);
+  form.onsubmit = async e => {
+    e.preventDefault();
+    if (input.value.replace("-", "").length !== 8) return setMsg(msg, "The code has 8 letters and numbers, like ABCD-2345.", "err");
+    busy(btn, true);
     try {
       const r = await api("POST", "/link", { code: input.value });
       sessionStorage.removeItem("deck_code");
-      setMsg(msg, `Linked ${r.device_id}.` + (r.starter_granted ? " £5 of welcome credit added to your account." : ""), "ok");
-      setTimeout(route, 1500);
-    } catch (e) { setMsg(msg, e.message, "bad"); btn.disabled = false; }
+      setMsg(msg, `Linked ${r.device_id}.` + (r.starter_granted ? " £5 of welcome credit is on your balance." : ""), "ok");
+      announce(msg.textContent);
+      setTimeout(route, 1600);
+    } catch (err) { setMsg(msg, err.message, "err"); busy(btn, false); }
   };
-  return h("section", { class: "card" },
-    h("h2", {}, first ? "Link your calculator" : "Link another calculator"),
-    first ? h("ol", { class: "steps muted" },
-      h("li", {}, "Switch the calculator on. It shows a code (and a QR code for your phone)."),
-      h("li", {}, "Type the code here. Then set your Deck passcode on the calculator.")) : null,
-    h("div", { class: "row", style: "margin-top:12px" }, input, btn), msg);
+  const copy = h("div", { style: "display:grid;gap:20px" },
+    h("div", { class: "tile__title" }, h("span", { class: "tile__icon" }, icon(first ? "spark" : "plus")),
+      h("div", {}, h("h2", { class: "h3" }, first ? "Link your calculator" : "Link another calculator"),
+        h("span", { class: "tile__sub" }, first ? "Takes about a minute." : "It shares this balance."))),
+    first ? h("ol", { class: "steps" },
+      h("li", {}, h("span", {}, "Switch the calculator on and connect it to Wi-Fi. It shows a link code and a QR code.")),
+      h("li", {}, h("span", {}, "Scan the QR code with your phone, or type the code here.")),
+      h("li", {}, h("span", {}, "Choose a Deck passcode on the calculator. Then ", h("span", { class: "keycap keycap--shift" }, "SHIFT"),
+        h("span", { class: "keycap keycap--ok" }, "OK"), ` opens Ask ${AI}.`))) : null);
+  return h("section", { class: "card tile tile--12", "data-reveal": "" }, h("div", { class: "link-grid" }, copy, form));
 }
 
-function balanceCard(s) {
-  const msg = h("div", { class: "msg" });
+function balanceTile(s) {
+  const msg = h("p", { class: "form-msg", role: "status" });
   const amounts = h("div", { class: "amounts" });
   for (const a of s.topup_amounts_gbp) {
-    const b = h("button", {}, "Add £" + a.toFixed(2));
+    const label = "£" + (a % 1 ? a.toFixed(2) : String(a));
+    const b = h("button", { class: "amount", type: "button", disabled: !s.payments, "aria-label": `Add ${label} to your balance` },
+      h("b", {}, label), h("span", {}, "Add to balance"));
     b.onclick = async () => {
-      b.disabled = true;
+      b.classList.add("is-loading");
+      setMsg(msg, "Opening secure checkout…");
       try { location.href = (await api("POST", "/topup", { amount_pence: Math.round(a * 100) })).url; }
-      catch (e) { setMsg(msg, e.message, "bad"); b.disabled = false; }
+      catch (e) { setMsg(msg, e.message, "err"); b.classList.remove("is-loading"); }
     };
-    if (!s.payments) b.disabled = true;
     amounts.appendChild(b);
   }
-  return h("section", { class: "card" },
-    h("h2", {}, "Balance"),
-    h("div", { class: "balance" }, pounds(s.balance_micro)),
-    h("div", { class: "muted" }, `This month: ${s.spent_month_micro < 1e6 ? pence(s.spent_month_micro) : pounds(s.spent_month_micro)} on ${s.questions_month} question${s.questions_month === 1 ? "" : "s"}`),
-    amounts,
-    s.payments ? msg : h("div", { class: "msg muted" }, "Top-ups aren't switched on yet."));
+  return h("section", { class: "card tile tile--7", "data-reveal": "" },
+    h("div", { class: "tile__title" }, h("span", { class: "tile__icon" }, icon("coin")),
+      h("div", {}, h("h2", { class: "h3" }, "Balance"), h("span", { class: "tile__sub" }, `Pay as you go for Ask ${AI}. No subscription.`))),
+    h("div", { class: "balance__screen" }, balanceScreen(s.balance_micro)),
+    h("div", { class: "stat-row" },
+      h("div", { class: "stat" }, h("span", {}, "Spent this month"), h("b", {}, money(s.spent_month_micro))),
+      h("div", { class: "stat" }, h("span", {}, "Questions this month"), h("b", {}, String(s.questions_month)))),
+    h("hr"),
+    h("div", { style: "display:grid;gap:12px" },
+      h("h3", { class: "h4" }, "Top up"),
+      amounts,
+      s.payments ? msg : h("p", { class: "form-msg muted" }, "Top-ups aren't switched on yet.")));
 }
 
-function weekCard(s) {
-  const max = Math.max(...s.week_micro, 0);
-  const days = [];
+function weekTile(s) {
+  const vals = s.week_micro.map(Number);
+  const max = Math.max(...vals, 0), total = vals.reduce((a, b) => a + b, 0);
   const today = new Date();
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(today); d.setDate(today.getDate() - i);
-    days.push(d.toLocaleDateString("en-GB", { weekday: "short" }).slice(0, 2));
-  }
-  return h("section", { class: "card" },
-    h("h2", {}, "Last 7 days"),
-    h("div", { class: "chart" }, ...s.week_micro.map(v =>
-      h("div", { class: "bar" + (v ? "" : " zero"), title: pence(v), style: `height:${max ? Math.max(2, Math.round(v / max * 100)) : 2}%` }))),
-    h("div", { class: "chart-days" }, ...days.map(d => h("div", {}, d))),
-    h("div", { class: "muted", style: "margin-top:8px" }, max ? `Most in a day: ${pence(max)}` : "Nothing spent this week."));
+  const cols = vals.map((v, i) => {
+    const d = new Date(today); d.setDate(today.getDate() - (vals.length - 1 - i));
+    const day = d.toLocaleDateString("en-GB", { weekday: "short" });
+    const pct = max ? Math.max(3, Math.round(v / max * 100)) : 3;
+    return h("div", { class: "chart__col" + (i === vals.length - 1 ? " is-today" : ""), title: `${day}: ${pence(v)}` },
+      h("div", { class: "chart__track" }, h("div", { class: "chart__bar" + (v ? "" : " is-zero"), style: `height:${pct}%;--i:${i}` })),
+      h("div", { class: "chart__day" }, day.slice(0, 2)));
+  });
+  return h("section", { class: "card tile tile--5 tile--week", "data-reveal": "" },
+    h("div", { class: "tile__title" }, h("span", { class: "tile__icon" }, icon("pulse")),
+      h("div", {}, h("h2", { class: "h3" }, "Last 7 days"), h("span", { class: "tile__sub" }, "What your questions cost each day"))),
+    h("div", { class: "chart", role: "img", "aria-label": `Spending over the last 7 days: ${vals.map(pence).join(", ")}` }, ...cols),
+    h("div", { class: "stat-row" },
+      h("div", { class: "stat" }, h("span", {}, "This week"), h("b", {}, total ? money(total) : "£0.00")),
+      h("div", { class: "stat" }, h("span", {}, "Most in a day"), h("b", {}, max ? money(max) : "—"))));
 }
 
-function deviceCard(d) {
-  const msg = h("div", { class: "msg" });
-  const pass = h("div", { class: "pass" }, "••••");
+function deviceTile(d, only) {
+  const msg = h("p", { class: "form-msg", role: "status" });
+  const digits = h("div", { class: "pass__digits" });
   let shown = false, data = null;
-  const showBtn = h("button", { class: "ghost small" }, "Show");
+  const drawDigits = () => {
+    if (shown && data && !data.current) { digits.className = "pass__digits pass__digits--empty"; digits.replaceChildren("Not set yet. Choose one on the calculator."); return; }
+    digits.className = "pass__digits";
+    const code = shown && data?.current ? data.current.passcode : "";
+    digits.replaceChildren(...Array.from({ length: code ? code.length : 4 }, (_, i) =>
+      code ? h("span", { class: "pass__digit" }, code[i]) : h("span", { class: "pass__digit pass__digit--dot" })));
+    digits.setAttribute("aria-label", code ? `Passcode ${code.split("").join(" ")}` : "Passcode hidden");
+  };
+  drawDigits();
   const load = async () => (data = await api("GET", `/devices/${d.id}/passcode`));
+  const showBtn = h("button", { class: "btn btn--ghost btn--xs", type: "button", "aria-pressed": "false" }, icon("eye"), "Show");
   showBtn.onclick = async () => {
     try {
-      if (!shown) {
-        await load();
-        pass.textContent = data.current ? data.current.passcode : "(not set yet)";
-      } else pass.textContent = "••••";
+      if (!shown) { busy(showBtn, true); await load(); }
       shown = !shown;
-      showBtn.textContent = shown ? "Hide" : "Show";
-    } catch (e) { setMsg(msg, e.message, "bad"); }
+      showBtn.replaceChildren(icon(shown ? "eye-off" : "eye"), shown ? "Hide" : "Show");
+      showBtn.setAttribute("aria-pressed", String(shown));
+      drawDigits();
+      announce(digits.getAttribute("aria-label") || "");
+    } catch (e) { setMsg(msg, e.message, "err"); }
+    busy(showBtn, false);
   };
-  const newPass = h("input", { class: "pin", inputmode: "numeric", maxlength: "8", placeholder: "new", autocomplete: "off" });
+  const newPass = h("input", { class: "input input--pin", inputmode: "numeric", maxlength: "8", placeholder: "New passcode", autocomplete: "off",
+                               "aria-label": `New Deck passcode for ${d.id}` });
   newPass.addEventListener("input", () => { newPass.value = newPass.value.replace(/\D/g, "").slice(0, 8); });
-  const saveBtn = h("button", { class: "small" }, "Change");
-  saveBtn.onclick = async () => {
-    if (!/^\d{4,8}$/.test(newPass.value)) return setMsg(msg, "Use 4 to 8 digits.", "bad");
-    saveBtn.disabled = true;
-    try {
-      await api("POST", `/devices/${d.id}/passcode`, { passcode: newPass.value });
-      setMsg(msg, "Changed. The calculator picks it up next time it's online (the lock screen checks).", "ok");
-      newPass.value = "";
-      await load();
-      if (shown) pass.textContent = data.current.passcode;
-      renderHistory();
-    } catch (e) { setMsg(msg, e.message, "bad"); }
-    saveBtn.disabled = false;
-  };
-  const hist = h("details", {}, h("summary", { class: "muted" }, "Passcode history"));
-  const histBody = h("div");
-  hist.appendChild(histBody);
+  const saveBtn = h("button", { class: "btn btn--sm", type: "submit" }, "Change");
+  const histBody = h("div", { style: "padding-top:6px" });
+  const hist = h("details", { class: "acc" }, h("summary", {}, "Passcode history", icon("chevron-down")), histBody);
   async function renderHistory() {
     if (!data) await load();
     const rows = data.history.map(x => {
       const cell = h("span", { class: "mono" }, "••••");
-      const b = h("button", { class: "ghost small" }, "Show");
+      const b = h("button", { class: "btn btn--ghost btn--xs", type: "button" }, "Show");
       b.onclick = () => { const on = cell.textContent.startsWith("•"); cell.textContent = on ? x.passcode : "••••"; b.textContent = on ? "Hide" : "Show"; };
-      return h("tr", {}, h("td", {}, when(x.at)), h("td", {}, x.set_by === "website" ? "Website" : "Calculator"),
+      return h("tr", {}, h("td", { class: "when" }, when(x.at)), h("td", {}, x.set_by === "website" ? "Website" : "Calculator"),
                          h("td", {}, cell), h("td", { class: "r" }, b));
     });
-    histBody.replaceChildren(rows.length ? h("table", {}, h("tr", {}, h("th", {}, "When"), h("th", {}, "Changed on"),
-      h("th", {}, "Passcode"), h("th", { class: "r" }, "")), ...rows) : h("p", { class: "muted" }, "No passcode set yet."));
+    histBody.replaceChildren(rows.length ? h("div", { class: "table-wrap" }, h("table", { class: "table table--compact" },
+      h("thead", {}, h("tr", {}, h("th", {}, "When"), h("th", {}, "Changed on"), h("th", {}, "Passcode"), h("th", { class: "r" }, h("span", { class: "sr-only" }, "Show")))),
+      h("tbody", {}, ...rows))) : h("p", { class: "muted small" }, "No passcode set yet."));
   }
-  hist.addEventListener("toggle", () => { if (hist.open) renderHistory().catch(e => setMsg(msg, e.message, "bad")); });
-  const unlink = h("button", { class: "danger small" }, "Unlink");
-  unlink.onclick = async () => {
-    if (!confirm(`Unlink ${d.id}?\n\nIt can't be used until it's linked to an account again. Your chats and balance stay here.`)) return;
-    try { await api("POST", "/unlink", { device_id: d.id }); route(); } catch (e) { setMsg(msg, e.message, "bad"); }
+  hist.addEventListener("toggle", () => { if (hist.open) renderHistory().catch(e => setMsg(msg, e.message, "err")); });
+  const form = h("form", { class: "input-row" }, newPass, saveBtn);
+  form.onsubmit = async e => {
+    e.preventDefault();
+    if (!/^\d{4,8}$/.test(newPass.value)) return setMsg(msg, "Use 4 to 8 digits.", "err");
+    busy(saveBtn, true);
+    try {
+      await api("POST", `/devices/${d.id}/passcode`, { passcode: newPass.value });
+      setMsg(msg, "Changed. The calculator picks it up next time it's online.", "ok");
+      newPass.value = "";
+      await load();
+      drawDigits();
+      if (hist.open) await renderHistory();
+    } catch (err) { setMsg(msg, err.message, "err"); }
+    busy(saveBtn, false);
   };
-  return h("section", { class: "card" },
-    h("div", { class: "device-head" }, h("span", { class: "device-id" }, d.id),
-      h("span", { class: "muted" }, "Last used " + when(d.last_seen_at) + (d.firmware_version ? " · v" + d.firmware_version : ""))),
-    h("div", { class: "passbox" },
-      h("div", { class: "muted" }, "Deck passcode" + (d.passcode_at ? " · set " + when(d.passcode_at) : "")),
-      h("div", { class: "row", style: "justify-content:space-between" }, pass, showBtn),
-      h("div", { class: "row", style: "margin-top:10px" }, newPass, saveBtn),
-      hist),
-    msg,
-    h("div", { class: "row", style: "margin-top:14px" }, unlink));
+  const unlink = h("button", { class: "btn btn--danger btn--xs", type: "button" }, icon("unlink"), "Unlink");
+  unlink.onclick = async () => {
+    const yes = await dialog({ title: `Unlink ${d.id}?`, ok: "Unlink", danger: true,
+      text: `It can't use Ask ${AI} until it's linked to an account again. Your chats and balance stay here.` });
+    if (!yes) return;
+    busy(unlink, true);
+    try { await api("POST", "/unlink", { device_id: d.id }); route(); } catch (e) { setMsg(msg, e.message, "err"); busy(unlink, false); }
+  };
+  const recent = d.last_seen_at && Date.now() - new Date(d.last_seen_at) < 15 * 60e3;
+  return h("section", { class: "card tile " + (only ? "tile--12" : "tile--6"), "data-reveal": "" },
+    h("div", { class: "tile__top" },
+      h("div", { class: "tile__title" }, h("span", { class: "tile__icon" }, icon("calc")),
+        h("div", {}, h("h2", { class: "device__id" }, d.id), h("span", { class: "tile__sub" }, "Last online " + when(d.last_seen_at)))),
+      h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
+        h("span", { class: "chip" + (recent ? " chip--live" : "") }, h("i"), recent ? "Online" : "Offline"),
+        d.firmware_version ? h("span", { class: "chip" }, "v" + d.firmware_version) : null)),
+    h("div", { class: "pass" },
+      h("div", { class: "pass__row" },
+        h("div", { class: "pass__label" }, h("h3", { class: "h4" }, "Deck passcode"),
+          h("span", { class: "tile__sub" }, d.passcode_at ? "Set " + when(d.passcode_at) : `Opens Ask ${AI} on the calculator`)),
+        showBtn),
+      digits, form, msg, hist),
+    h("div", { class: "device__foot" },
+      h("span", { class: "tile__sub" }, "Forgot the passcode on the calculator? It's always here."),
+      unlink));
 }
 
 // ---- Chats ----
 let chatQuery = "";
-async function showChats() {
-  const box = $("chats");
-  show("chats");
-  const search = h("input", { type: "search", placeholder: "Search titles", value: chatQuery });
-  const list = h("ul", { class: "chatlist" });
-  const more = h("button", { class: "ghost hidden", style: "margin-top:12px" }, "Load more");
-  const msg = h("div", { class: "msg" });
+async function showChats(id) {
+  const search = h("input", { class: "input input--pill", type: "search", placeholder: "Search chat titles", "aria-label": "Search chat titles" });
+  search.value = chatQuery;
+  const list = h("ul", { class: "chatlist", "aria-live": "polite" });
+  const moreBtn = h("button", { class: "btn btn--ghost btn--sm", type: "button" }, "Load more");
+  const more = h("div", { class: "more hidden" }, moreBtn);
+  const msg = h("p", { class: "form-msg", role: "alert" });
   let next = null, timer = 0;
   async function load(reset) {
     const qs = new URLSearchParams({ limit: "20" });
     if (chatQuery) qs.set("q", chatQuery);
     if (!reset && next) qs.set("cursor", next);
+    if (!reset) busy(moreBtn, true);
     try {
       const r = await api("GET", "/chats?" + qs);
+      if (id !== renderId) return;
       if (reset) list.replaceChildren();
       for (const c of r.chats)
-        list.appendChild(h("li", {}, h("a", { href: `#/chats/${c.id}` },
-          h("div", { class: "t" }, h("span", {}, c.pinned ? h("span", { class: "pinmark", title: "Pinned" }, "📌") : null, c.title),
-            h("span", { class: "when" }, ago(c.updated) + (c.spent_micro ? " · " + pence(c.spent_micro) : ""))),
-          h("div", { class: "p" }, c.preview || " "))));
-      if (!list.children.length) list.appendChild(h("li", { class: "muted", style: "padding:12px 4px" },
-        chatQuery ? "No chats with that in the title." : "No chats yet. Ask ChatGPT something on the calculator."));
+        list.appendChild(h("li", {}, h("a", { class: "chatrow", href: `#/chats/${c.id}` },
+          h("div", { class: "chatrow__meta" },
+            c.pinned ? h("span", { class: "pin" }, icon("pin"), "Pinned") : null,
+            h("span", {}, ago(c.updated)), c.spent_micro ? h("span", {}, "· " + pence(c.spent_micro)) : null),
+          h("h2", { class: "chatrow__title" }, c.title),
+          c.preview ? h("p", { class: "chatrow__preview" }, c.preview) : null,
+          icon("chevron-right"))));
+      if (!list.children.length) list.appendChild(h("li", {}, h("div", { class: "card empty" },
+        h("span", { class: "tile__icon" }, icon(chatQuery ? "search" : "chat")),
+        h("h2", { class: "h3" }, chatQuery ? "No chats with that in the title" : "No chats yet"),
+        h("p", {}, chatQuery ? "Try another word." : `Ask ${AI} something on your calculator and it shows up here.`))));
       next = r.next;
       more.classList.toggle("hidden", !r.more);
-    } catch (e) { setMsg(msg, e.message, "bad"); }
+    } catch (e) { if (reset) list.replaceChildren(); setMsg(msg, e.message, "err"); }
+    busy(moreBtn, false);
   }
   search.addEventListener("input", () => {
     clearTimeout(timer);
     timer = setTimeout(() => { chatQuery = search.value.trim(); next = null; load(true); }, 300);
   });
-  more.onclick = () => load(false);
-  box.replaceChildren(h("h1", {}, "Chats"), h("p", { class: "sub" }, "Everything you've asked on your calculators."),
-    h("div", { class: "card" }, search, list, more, msg));
+  moreBtn.onclick = () => load(false);
+  list.appendChild(h("li", {}, h("div", { class: "skeleton" }, h("div", { style: "height:96px" }), h("div", { style: "height:96px" }))));
+  render("Chats",
+    pageHead("Chats", "Your chats", `Everything you've asked ${AI} on your calculators.`),
+    h("div", { class: "chats-tools", "data-reveal": "" }, h("div", { class: "search" }, icon("search"), search)),
+    list, more, msg);
   load(true);
 }
 
-async function showChat(id) {
-  const box = $("chat");
-  show("chat");
-  box.replaceChildren(h("p", { class: "muted" }, "Loading..."));
+async function showChat(chatId, id) {
+  loading();
   let r;
-  try { r = await api("GET", `/chats/${id}/messages`); } catch (e) { return errorBox(box, e); }
+  try { r = await api("GET", `/chats/${chatId}/messages`); } catch (e) { if (id === renderId) render("Chat", backLink(), errorCard(e)); return; }
+  if (id !== renderId) return;
   const thread = h("div", { class: "thread" });
-  const msg = h("div", { class: "msg" });
-  let older = r.older, first = r.messages[0]?.id;
-  const olderBtn = h("button", { class: "ghost small" + (older ? "" : " hidden") }, "Earlier messages");
+  const msg = h("p", { class: "form-msg thread-msg", role: "alert" });
+  let first = r.messages[0]?.id;
   function bubble(m) {
-    const b = h("div", { class: "bubble " + (m.role === "user" ? "user" : "ai") });
-    // "(photo 2)" labels become links that show the photo.
-    const parts = m.text.split(/(\(photo(?: \d{1,2})?\))/);
-    for (const p of parts) {
+    const user = m.role === "user";
+    const b = h("div", { class: "bubble " + (user ? "bubble--user" : "bubble--ai") });
+    const body = h("div");
+    const meta = h("div", { class: "bubble__meta" }, when(m.at) + (m.cost_micro != null ? " · " + pence(m.cost_micro) : ""));
+    // "(photo 2)" labels become buttons that show the photo.
+    for (const p of m.text.split(/(\(photo(?: \d{1,2})?\))/)) {
       const mm = p.match(/^\((photo(?: \d{1,2})?)\)$/);
-      if (!mm) { b.appendChild(document.createTextNode(p)); continue; }
-      const link = h("span", { class: "photo-link" }, p);
+      if (!mm) { body.appendChild(document.createTextNode(p)); continue; }
+      const link = h("button", { class: "photo-link", type: "button", title: "Show the photo" }, icon("camera"), mm[1].replace("photo", "Photo"));
       link.onclick = async () => {
         if (link.dataset.done) return;
         link.dataset.done = "1";
+        busy(link, true);
         try {
-          const ph = await api("GET", `/chats/${id}/photo?name=${encodeURIComponent(mm[1])}`);
-          b.appendChild(h("img", { class: "photo", alt: mm[1], src: "data:image/jpeg;base64," + ph.data }));
-        } catch (e) { b.appendChild(h("div", { class: "meta" }, e.message)); }
+          const ph = await api("GET", `/chats/${chatId}/photo?name=${encodeURIComponent(mm[1])}`);
+          b.insertBefore(h("img", { class: "photo", alt: `${mm[1]} sent from the calculator`, src: "data:image/jpeg;base64," + ph.data }), meta);
+        } catch (e) { b.insertBefore(h("div", { class: "bubble__meta" }, e.message), meta); link.dataset.done = ""; }
+        busy(link, false);
       };
-      b.appendChild(link);
+      body.appendChild(link);
     }
-    b.appendChild(h("div", { class: "meta" }, when(m.at) + (m.cost_micro != null ? " · " + pence(m.cost_micro) : "")));
+    b.append(h("div", { class: "bubble__who" }, user ? "You" : AI), body, meta);
     return b;
   }
-  thread.append(...r.messages.map(bubble));
+  const olderBtn = h("button", { class: "btn btn--ghost btn--xs", type: "button" }, "Earlier messages");
+  const older = h("div", { class: "older" + (r.older ? "" : " hidden") }, olderBtn);
+  thread.append(older, ...r.messages.map(bubble));
   olderBtn.onclick = async () => {
+    busy(olderBtn, true);
     try {
-      const o = await api("GET", `/chats/${id}/messages?before=${first}`);
-      thread.prepend(...o.messages.map(bubble));
+      const o = await api("GET", `/chats/${chatId}/messages?before=${first}`);
+      older.after(...o.messages.map(bubble));
       first = o.messages[0]?.id;
-      olderBtn.classList.toggle("hidden", !o.older);
-    } catch (e) { setMsg(msg, e.message, "bad"); }
+      older.classList.toggle("hidden", !o.older);
+    } catch (e) { setMsg(msg, e.message, "err"); }
+    busy(olderBtn, false);
   };
-  const rename = h("button", { class: "ghost small" }, "Rename");
+  const title = h("h1", { class: "h2" }, r.title);
+  const rename = h("button", { class: "btn btn--ghost btn--xs", type: "button" }, icon("pencil"), "Rename");
   rename.onclick = async () => {
-    const t = prompt("Name for this chat:", r.title);
+    const t = await dialog({ title: "Rename chat", ok: "Save", input: { label: "Name", value: title.textContent, max: 80 } });
     if (!t) return;
-    try { const x = await api("POST", `/chats/${id}/title`, { title: t }); title.textContent = x.title; } catch (e) { setMsg(msg, e.message, "bad"); }
+    try { const x = await api("POST", `/chats/${chatId}/title`, { title: t }); title.textContent = x.title; document.title = `${x.title} · My ThinkCalc`; }
+    catch (e) { setMsg(msg, e.message, "err"); }
   };
-  const del = h("button", { class: "danger small" }, "Delete");
+  const del = h("button", { class: "btn btn--danger btn--xs", type: "button" }, icon("trash"), "Delete");
   del.onclick = async () => {
-    if (!confirm("Delete this chat and its photos? This can't be undone.")) return;
-    try { await api("POST", `/chats/${id}/delete`, {}); location.hash = "#/chats"; } catch (e) { setMsg(msg, e.message, "bad"); }
+    const yes = await dialog({ title: "Delete this chat?", text: "The chat and its photos are deleted for good. This can't be undone.", ok: "Delete", danger: true });
+    if (!yes) return;
+    try { await api("POST", `/chats/${chatId}/delete`, {}); location.hash = "#/chats"; } catch (e) { setMsg(msg, e.message, "err"); }
   };
-  const title = h("h1", {}, r.title);
-  box.replaceChildren(
-    h("p", {}, h("a", { href: "#/chats" }, "← All chats")),
-    title,
-    h("p", { class: "sub" }, `${r.style === "detailed" ? "Detailed" : "Short"} answers · cost so far ${pence(r.spent_micro)}`),
-    h("div", { class: "row", style: "margin-bottom:14px" }, olderBtn, rename, del),
+  render(r.title,
+    h("div", { class: "thread-head", "data-reveal": "" },
+      h("div", { class: "thread-head__bar" }, backLink(), h("div", { class: "thread-head__actions" }, rename, del)),
+      title,
+      h("div", { class: "thread-head__meta" },
+        h("span", { class: "chip" }, r.style === "detailed" ? "Detailed answers" : "Short answers"),
+        h("span", { class: "chip" }, "Cost so far " + pence(r.spent_micro)))),
     thread, msg);
 }
+const backLink = () => h("a", { class: "link-arrow", href: "#/chats" }, icon("chevron-left"), "All chats");
 
 // ---- Activity ----
-async function showActivity() {
-  const box = $("activity");
-  show("activity");
+async function showActivity(id) {
+  loading();
   let a, s;
-  try { [a, s] = await Promise.all([api("GET", "/activity"), api("GET", "/summary")]); } catch (e) { return errorBox(box, e); }
+  try { [a, s] = await Promise.all([api("GET", "/activity"), api("GET", "/summary")]); }
+  catch (e) { if (id === renderId) render("Activity", errorCard(e)); return; }
+  if (id !== renderId) return;
   const rows = [
-    ...a.usage.map(u => ({ at: u.at, what: (u.photo ? "Question with a photo" : "Question") +
-                            (/sonnet|opus/.test(u.model) ? " (Smart)" : ""), who: u.device_id, amount: "−" + pence(u.charged_micro) })),
-    ...a.topups.map(t => ({ at: t.at, what: "Top-up", who: "", amount: "+" + pounds(t.amount_micro) })),
-    ...s.grants.map(g => ({ at: g.at, what: "Welcome credit", who: g.device_id, amount: "+" + pounds(g.amount_micro) })),
+    ...a.usage.map(u => ({ at: u.at, kind: "ai", icon: u.photo ? "camera" : "chat",
+                           what: (u.photo ? "Question with a photo" : "Question") + (/sonnet|opus/.test(u.model) ? " (Smart)" : ""),
+                           who: u.device_id, amount: "−" + pence(u.charged_micro), plus: false })),
+    ...a.topups.map(t => ({ at: t.at, kind: "plus", icon: "coin", what: "Top-up", who: "", amount: "+" + pounds(t.amount_micro), plus: true })),
+    ...s.grants.map(g => ({ at: g.at, kind: "plus", icon: "gift", what: "Welcome credit", who: g.device_id, amount: "+" + pounds(g.amount_micro), plus: true })),
   ].sort((x, y) => new Date(y.at) - new Date(x.at));
-  box.replaceChildren(h("h1", {}, "Activity"), h("p", { class: "sub" }, "The last 100 questions, plus top-ups and credits."),
-    h("div", { class: "card" }, rows.length ? h("table", {},
-      h("tr", {}, h("th", {}, "When"), h("th", {}, "What"), h("th", {}, "Calculator"), h("th", { class: "r" }, "Amount")),
-      ...rows.map(r => h("tr", {}, h("td", {}, when(r.at)), h("td", {}, r.what), h("td", { class: "mono muted" }, r.who || ""),
-                                   h("td", { class: "r" }, r.amount))))
-      : h("p", { class: "muted" }, "Nothing yet.")));
+  render("Activity",
+    pageHead("Activity", "Activity", "Your last 100 questions, plus top-ups and credits.",
+      h("div", { class: "head-side", "data-reveal": "" }, balanceScreen(s.balance_micro))),
+    h("section", { class: "card", "data-reveal": "" }, rows.length
+      ? h("div", { class: "table-wrap" }, h("table", { class: "table" },
+          h("thead", {}, h("tr", {}, h("th", {}, "What"), h("th", { class: "hide-sm" }, "Calculator"), h("th", {}, "When"), h("th", { class: "r" }, "Amount"))),
+          h("tbody", {}, ...rows.map(r => h("tr", {},
+            h("td", {}, h("span", { class: "what" }, h("span", { class: "what__icon what__icon--" + r.kind }, icon(r.icon)), r.what)),
+            h("td", { class: "hide-sm mono muted small" }, r.who || "—"),
+            h("td", { class: "when" }, when(r.at)),
+            h("td", { class: "r num" + (r.plus ? " plus" : "") }, r.amount))))))
+      : h("div", { class: "empty" }, h("span", { class: "tile__icon" }, icon("pulse")), h("h2", { class: "h3" }, "Nothing yet"),
+          h("p", {}, `Questions you ask ${AI} on your calculator, top-ups and credits show up here.`))));
 }
 
 // Start: a link from a sign-up / password email lands here with the tokens after "#".
@@ -468,7 +700,7 @@ async function showActivity() {
   } else if (location.hash.includes("error_description")) {
     const e = new URLSearchParams(location.hash.slice(1));
     history.replaceState(null, "", location.pathname);
-    setTimeout(() => setMsg($("authMsg"), e.get("error_description") || "That link didn't work.", "bad"), 0);
+    setTimeout(() => setMsg($("authMsg"), e.get("error_description") || "That link didn't work.", "err"), 0);
   }
   route();
 })();
