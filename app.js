@@ -360,7 +360,7 @@ async function showChats() {
             h("span", { class: "when" }, ago(c.updated) + (c.spent_micro ? " · " + pence(c.spent_micro) : ""))),
           h("div", { class: "p" }, c.preview || " "))));
       if (!list.children.length) list.appendChild(h("li", { class: "muted", style: "padding:12px 4px" },
-        chatQuery ? "No chats with that in the title." : "No chats yet. Ask Claude something on the calculator."));
+        chatQuery ? "No chats with that in the title." : "No chats yet. Ask ChatGPT something on the calculator."));
       next = r.next;
       more.classList.toggle("hidden", !r.more);
     } catch (e) { setMsg(msg, e.message, "bad"); }
