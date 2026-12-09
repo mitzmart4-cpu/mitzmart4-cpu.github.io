@@ -1,6 +1,6 @@
 "use strict";
 // My ThinkCalc (my.thinkcalc.co.uk): sign in / create an account, link a calculator, balance and
-// top-ups, each calculator's Deck passcode (see it, change it, its history), chats, and activity.
+// top-ups, each calculator's Deck passcode (see it, change it, its history), chats, revision notes and activity.
 // Plain JavaScript; talks to the "web" edge function with the signed-in user's token.
 // Looks: style.css (the store's design system). Pixel screens: lcd/lcd.js (the store's LCD engine).
 
@@ -91,6 +91,7 @@ const ICONS = {
   "eye-off": '<path d="M3 3l18 18"/><path d="M10.6 6A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3 3.8M6.6 6.6C4 8.3 2.5 12 2.5 12S6 18.5 12 18.5c1.7 0 3.2-.5 4.4-1.2"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   unlink: '<path d="M9 15l-2 2a3 3 0 0 1-4-4l3-3a3 3 0 0 1 4 0"/><path d="M15 9l2-2a3 3 0 0 1 4 4l-3 3a3 3 0 0 1-4 0"/><path d="M4 4l2 2M18 18l2 2"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  note: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h5"/>',
 };
 function icon(name) {
   const t = document.createElement("template");
@@ -307,6 +308,7 @@ function errorCard(e) {
 }
 
 function route() {
+  unsaved = null;
   const inside = !!session && !resetting;
   for (const n of document.querySelectorAll("[data-nav]")) n.classList.toggle("hidden", !inside);
   $("who").classList.toggle("hidden", !inside);
@@ -326,11 +328,27 @@ function route() {
   const id = ++renderId;
   if (page === "chats" && arg) { setNav("chats"); return showChat(arg, id); }
   if (page === "chats") { setNav("chats"); return showChats(id); }
+  if (page === "notes" && arg) { setNav("notes"); return showNote(arg, id); }
+  if (page === "notes") { setNav("notes"); return showNotes(id); }
   if (page === "activity") { setNav("activity"); return showActivity(id); }
   setNav("overview");
   return showOverview(id);
 }
-addEventListener("hashchange", () => { route(); scrollTo({ top: 0 }); });
+// Leaving a note with unsaved changes asks first (the address has already changed: it is put back while asking).
+let unsaved = null; // the open note's address while it has unsaved changes
+addEventListener("hashchange", async () => {
+  if (unsaved && location.hash !== unsaved) {
+    const to = location.hash;
+    history.replaceState(null, "", unsaved);
+    const leave = await dialog({ title: "Leave without saving?", text: "Your changes to this note will be lost.", ok: "Leave", danger: true });
+    if (!leave) return;
+    unsaved = null;
+    location.hash = to;
+    return;
+  }
+  route(); scrollTo({ top: 0 });
+});
+addEventListener("beforeunload", e => { if (unsaved) { e.preventDefault(); e.returnValue = ""; } });
 
 // ---- Overview: link, balance, calculators (with their Deck passcode) ----
 async function showOverview(id) {
@@ -657,6 +675,107 @@ async function showChat(chatId, id) {
     thread, msg);
 }
 const backLink = () => h("a", { class: "link-arrow", href: "#/chats" }, icon("chevron-left"), "All chats");
+
+// ---- Revision notes (written here, read on the calculator: Deck > Revision notes) ----
+const fmt = n => Number(n).toLocaleString("en-GB");
+const notesBack = () => h("a", { class: "link-arrow", href: "#/notes" }, icon("chevron-left"), "All notes");
+async function showNotes(id) {
+  loading();
+  let r;
+  try { r = await api("GET", "/notes"); } catch (e) { if (id === renderId) render("Notes", errorCard(e)); return; }
+  if (id !== renderId) return;
+  const msg = h("p", { class: "form-msg", role: "alert" });
+  const add = h("button", { class: "btn btn--sm", type: "button" }, icon("plus"), "New note");
+  add.onclick = () => r.notes.length >= r.max_notes
+    ? setMsg(msg, `You can have up to ${r.max_notes} notes. Delete one to add another.`, "err")
+    : (location.hash = "#/notes/new");
+  render("Notes",
+    pageHead("Notes", "Revision notes", "Write notes here and read them on your calculator, under Deck > Revision notes.",
+      h("div", { class: "head-side", "data-reveal": "" }, add)),
+    msg,
+    r.notes.length
+      ? h("ul", { class: "chatlist" }, r.notes.map(n => h("li", {}, h("a", { class: "chatrow", href: `#/notes/${n.id}` },
+          h("div", { class: "chatrow__meta" }, h("span", {}, ago(n.updated)), h("span", {}, `· ${fmt(n.chars)} characters`)),
+          h("h2", { class: "chatrow__title" }, n.title),
+          n.preview ? h("p", { class: "chatrow__preview" }, n.preview) : null,
+          icon("chevron-right")))))
+      : h("div", { class: "card empty", "data-reveal": "" },
+          h("span", { class: "tile__icon" }, icon("note")),
+          h("h2", { class: "h3" }, "No notes yet"),
+          h("p", {}, "Write your first revision note. It shows up on your calculator under Deck > Revision notes."),
+          h("a", { class: "btn btn--sm", href: "#/notes/new" }, icon("plus"), "New note")));
+}
+
+async function showNote(noteId, id) {
+  let n = { title: "", body: "", max_chars: 20000 };
+  if (noteId !== "new") {
+    loading();
+    try { n = await api("GET", `/notes/${noteId}`); } catch (e) { if (id === renderId) render("Note", notesBack(), errorCard(e)); return; }
+    if (id !== renderId) return;
+  }
+  let savedId = noteId === "new" ? null : noteId;
+  const max = n.max_chars || 20000;
+  const clean = { title: n.title, body: n.body };
+  const heading = h("h1", { class: "h2" }, n.title || "New note");
+  const title = h("input", { class: "input", id: "noteTitle", maxlength: "60", autocomplete: "off", placeholder: "e.g. Circle theorems" });
+  title.value = n.title;
+  const body = h("textarea", { class: "input input--area", id: "noteBody", maxlength: String(max), placeholder: "Type or paste your notes here." });
+  body.value = n.body;
+  const count = h("span", { class: "mono small muted" });
+  const msg = h("p", { class: "form-msg", role: "status" });
+  const save = h("button", { class: "btn btn--xs", type: "submit", form: "noteForm" }, icon("check"), "Save");
+  const del = h("button", { class: "btn btn--danger btn--xs" + (savedId ? "" : " hidden"), type: "button" }, icon("trash"), "Delete");
+  const update = () => {
+    count.textContent = `${fmt(body.value.length)} / ${fmt(max)} characters`;
+    unsaved = title.value !== clean.title || body.value !== clean.body ? `#/notes/${savedId ?? "new"}` : null;
+  };
+  const form = h("form", { class: "note-editor", id: "noteForm", novalidate: true, "data-reveal": "" },
+    h("div", { class: "field" }, h("label", { for: "noteTitle" }, "Title"), title),
+    h("div", { class: "field" }, h("label", { for: "noteBody" }, "Note"), body),
+    h("p", { class: "note-hint small" }, "Plain text. On the calculator, symbols like π, √ and ≤ show as pi, sqrt and <=."),
+    h("div", { class: "note-foot" }, count),
+    msg);
+  for (const el of [title, body]) el.addEventListener("input", () => { setMsg(msg, ""); update(); });
+  // Ctrl+S / Cmd+S saves while the note is open.
+  const onKey = e => {
+    if (!form.isConnected) return document.removeEventListener("keydown", onKey);
+    if (e.key.toLowerCase() === "s" && (e.ctrlKey || e.metaKey) && !$("dialog").open) { e.preventDefault(); form.requestSubmit(); }
+  };
+  document.addEventListener("keydown", onKey);
+  form.onsubmit = async e => {
+    e.preventDefault();
+    if (!title.value.trim()) { title.focus(); return setMsg(msg, "Give the note a title.", "err"); }
+    busy(save, true);
+    try {
+      const x = await api("POST", savedId ? `/notes/${savedId}` : "/notes", { title: title.value, body: body.value });
+      title.value = x.title;
+      clean.title = x.title;
+      clean.body = body.value;
+      if (!savedId) history.replaceState(null, "", `#/notes/${x.id}`);
+      savedId = x.id;
+      heading.textContent = x.title;
+      document.title = `${x.title} · My ThinkCalc`;
+      del.classList.remove("hidden");
+      setMsg(msg, "Saved. Your calculator shows it next time you open Revision notes.", "ok");
+      announce("Note saved");
+    } catch (err) { setMsg(msg, err.message, "err"); }
+    busy(save, false);
+    update();
+  };
+  del.onclick = async () => {
+    const yes = await dialog({ title: "Delete this note?", text: "It's deleted for good, here and on your calculator. This can't be undone.", ok: "Delete", danger: true });
+    if (!yes) return;
+    try { await api("POST", `/notes/${savedId}/delete`, {}); unsaved = null; location.hash = "#/notes"; }
+    catch (e) { setMsg(msg, e.message, "err"); }
+  };
+  update();
+  render(n.title || "New note",
+    h("div", { class: "thread-head", "data-reveal": "" },
+      h("div", { class: "thread-head__bar" }, notesBack(), h("div", { class: "thread-head__actions" }, del, save)),
+      heading),
+    form);
+  if (!savedId) title.focus();
+}
 
 // ---- Activity ----
 async function showActivity(id) {
