@@ -1,4 +1,4 @@
-/* My ThinkCalc (my.thinkcalc.co.uk). Same design system as the store theme
+/* My ThinkCalc Dashboard (my.thinkcalc.co.uk). Same design system as the store theme
    (shop/theme/DESIGN.md): colours, type, buttons, tiles and the pixel LCD. */
 
 /* ---------- Fonts (self-hosted, SIL OFL; same files as the store) ---------- */
@@ -155,35 +155,69 @@ button { cursor: pointer; }
    ========================================================= */
 .header { position: sticky; top: 0; z-index: 60; transition: background-color 0.3s var(--ease-ui), box-shadow 0.3s var(--ease-ui); }
 .header.is-stuck { background: color-mix(in oklab, var(--c-void) 74%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); box-shadow: 0 1px 0 var(--line); }
-.header__inner { height: var(--header-h); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 20px; }
+.header__inner { height: var(--header-h); display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .header__right { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
-.logo { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); justify-self: start; }
-.logo img { height: 30px; width: auto; }
-.logo__word { font: 700 21px/1 var(--f-display); letter-spacing: -0.035em; white-space: nowrap; }
-.logo__word span { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.logo__my { font: 500 11.5px/1 var(--f-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-2); padding: 6px 9px; border-radius: var(--r-pill); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent-2) 45%, transparent); }
-.nav { display: flex; gap: 2px; padding: 4px; border-radius: var(--r-pill); background: color-mix(in oklab, var(--surface) 55%, transparent); box-shadow: inset 0 0 0 1px var(--line); }
-.nav a { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: var(--r-pill); font-size: 14.5px; font-weight: 500; color: var(--ink-2); text-decoration: none; transition: color 0.2s var(--ease-ui), background-color 0.2s var(--ease-ui), box-shadow 0.2s var(--ease-ui); }
-.nav a .icon { width: 18px; height: 18px; }
-.nav a:hover { color: var(--ink); }
-.nav a[aria-current="page"] { color: var(--ink); background: color-mix(in oklab, var(--ink) 9%, transparent); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06); }
-.nav a[aria-current="page"] .icon { color: var(--accent-2); }
 .who { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
-.who__email { font-size: 14px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
-.header__shop { font-size: 14.5px; font-weight: 500; color: var(--ink-2); text-decoration: none; padding: 0 12px; height: 40px; display: inline-flex; align-items: center; border-radius: var(--r-pill); transition: color 0.2s, background-color 0.2s; }
+.header__shop { font-size: 14.5px; font-weight: 500; color: var(--ink-2); text-decoration: none; padding: 0 14px; height: 40px; display: inline-flex; align-items: center; gap: 8px; border-radius: var(--r-pill); box-shadow: inset 0 0 0 1px var(--line); transition: color 0.2s, background-color 0.2s; }
+.header__shop .icon { width: 17px; height: 17px; }
 .header__shop:hover { color: var(--ink); background: color-mix(in oklab, var(--ink) 7%, transparent); }
+
+/* The dashboard's name: mark + "My ThinkCalc" over "DASHBOARD" */
+.brand { display: inline-flex; align-items: center; gap: 11px; text-decoration: none; color: var(--ink); min-width: 0; }
+.brand img { height: 28px; width: auto; flex: none; }
+.brand__text { display: grid; gap: 5px; min-width: 0; }
+.brand__name { font: 700 18px/1 var(--f-display); letter-spacing: -0.035em; white-space: nowrap; }
+.brand__name span { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.brand__sub { font: 500 10.5px/1 var(--f-mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent-2); }
+
+/* =========================================================
+   Signed in: dashboard shell (sidebar on computers, bottom tabs on phones)
+   ========================================================= */
+:root { --side-w: 248px; }
+.sidebar { display: none; }
 .tabbar { display: none; }
-@media (max-width: 1000px) { .who__email { display: none; } }
-@media (max-width: 760px) {
-  .header__inner { grid-template-columns: 1fr auto; }
-  .header .nav { display: none; }
-  .tabbar { display: flex; justify-content: center; padding: 0 var(--gutter) 12px; }
-  .tabbar .nav { display: flex; width: 100%; max-width: 420px; }
-  .tabbar .nav a { flex: 1; justify-content: center; padding: 0 6px; gap: 6px; min-width: 0; }
-  .logo__my { display: none; }
+body.is-app .header { display: none; }
+body.is-app .page::before { display: none; }
+body.is-app { background: radial-gradient(70% 50% at 60% -10%, color-mix(in oklab, var(--accent) 9%, transparent), transparent 70%) no-repeat, var(--bg); }
+@media (min-width: 900px) {
+  body.is-app { padding-left: var(--side-w); }
+  body.is-app .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 60; width: var(--side-w); display: flex; flex-direction: column; gap: 28px; padding: 22px 16px 18px;
+    background: linear-gradient(180deg, color-mix(in oklab, var(--surface) 80%, transparent), color-mix(in oklab, var(--c-void) 60%, var(--surface))); border-right: 1px solid var(--line); overflow-y: auto; }
+  body.is-app .sidebar .brand { padding: 4px 8px; }
+  body.is-app .page-width { max-width: calc(1120px + var(--gutter) * 2); }
 }
-@media (max-width: 420px) { .logo__word { font-size: 19px; } .header__shop { display: none; }
-  .tabbar .nav a { font-size: 13px; padding: 0 3px; gap: 4px; } .tabbar .nav a .icon { width: 15px; height: 15px; } }
+.sidenav { display: grid; gap: 4px; }
+.sidenav a { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 12px; font-size: 15px; font-weight: 500; color: var(--ink-2); text-decoration: none; transition: color 0.2s var(--ease-ui), background-color 0.2s var(--ease-ui); }
+.sidenav a .icon { width: 19px; height: 19px; color: var(--mute); transition: color 0.2s var(--ease-ui); }
+.sidenav a:hover { color: var(--ink); background: color-mix(in oklab, var(--ink) 5%, transparent); }
+.sidenav a[aria-current="page"] { color: var(--ink); background: color-mix(in oklab, var(--accent) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent-2) 22%, transparent); }
+.sidenav a[aria-current="page"] .icon { color: var(--accent-2); }
+.sidebar__foot { margin-top: auto; display: grid; gap: 12px; }
+.sidebar__shop { display: flex; align-items: center; gap: 10px; padding: 0 12px; height: 40px; border-radius: 12px; font-size: 14px; color: var(--mute); text-decoration: none; transition: color 0.2s, background-color 0.2s; }
+.sidebar__shop .icon { width: 17px; height: 17px; }
+.sidebar__shop:hover { color: var(--ink); background: color-mix(in oklab, var(--ink) 5%, transparent); }
+.sidebar__who { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 14px; background: color-mix(in oklab, var(--c-void) 45%, transparent); border: 1px solid var(--line); min-width: 0; }
+.sidebar__avatar { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; font: 600 14px/1 var(--f-display); color: #fff; background: var(--grad); }
+.sidebar__email { font-size: 13.5px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+@media (max-width: 899.98px) {
+  body.is-app .header { display: block; }
+  body.is-app { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+  body.is-app .tabbar:not(.hidden) { position: fixed; inset: auto 0 0 0; z-index: 60; display: flex; justify-content: center; gap: 4px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    background: color-mix(in oklab, var(--c-void) 82%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); border-top: 1px solid var(--line); }
+  .tabbar a { flex: 1; max-width: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 52px; border-radius: 12px; font-size: 12px; font-weight: 500; color: var(--mute); text-decoration: none; -webkit-tap-highlight-color: transparent; }
+  .tabbar a .icon { width: 21px; height: 21px; }
+  .tabbar a[aria-current="page"] { color: var(--ink); }
+  .tabbar a[aria-current="page"] .icon { color: var(--accent-2); }
+}
+@media (max-width: 420px) { .brand__name { font-size: 17px; } .header__shop { padding: 0 12px; font-size: 13.5px; } }
+
+/* Page titles: dashboard size, not shop-banner size */
+body.is-app .page { padding: clamp(24px, 4vw, 44px) 0 clamp(40px, 6vw, 64px); }
+body.is-app .page-head { gap: 10px; margin-bottom: clamp(22px, 3vw, 32px); }
+body.is-app .page-head .h1 { font-size: clamp(30px, 3.2vw, 40px); letter-spacing: -0.038em; }
+body.is-app .page-head .lede { font-size: 16.5px; }
 
 /* =========================================================
    Pixel LCD (same look as the store)
@@ -425,26 +459,11 @@ button { cursor: pointer; }
 /* =========================================================
    Footer (as the store's)
    ========================================================= */
-.footer { position: relative; overflow: clip; padding-top: clamp(56px, 7vw, 96px); border-top: 1px solid var(--line); background: radial-gradient(60% 40% at 50% 100%, color-mix(in oklab, var(--accent) 14%, transparent), transparent 70%), var(--bg); }
-.footer__top { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 0.6fr)); gap: 40px; }
-.footer__shop { display: flex; align-items: center; gap: 18px; padding: 18px 18px 18px 20px; border-radius: var(--r-l); border: 1px solid var(--line); align-self: start;
-  background: radial-gradient(120% 160% at 0% 0%, color-mix(in oklab, var(--accent-2) 10%, transparent), transparent 55%), color-mix(in oklab, var(--surface) 72%, transparent); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04); }
-.footer__shop img { width: 46px; height: auto; flex: none; filter: drop-shadow(0 0 16px color-mix(in oklab, var(--accent) 60%, transparent)); }
-.footer__shop-copy { flex: 1; min-width: 0; display: grid; gap: 3px; }
-.footer__shop-copy h2 { margin: 0; font: 600 18px/1.2 var(--f-display); letter-spacing: -0.02em; }
-.footer__shop-copy p { margin: 0; color: var(--mute); font-size: 14.5px; }
-.footer__col h3 { font: 500 12.5px/1 var(--f-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--mute); margin: 8px 0 18px; }
-.footer__col ul { display: grid; gap: 11px; margin: 0; padding: 0; list-style: none; }
-.footer__col a { text-decoration: none; color: var(--ink-2); font-size: 15.5px; transition: color 0.2s; }
-.footer__col a:hover { color: var(--ink); }
-.footer__word { margin-top: clamp(48px, 7vw, 96px); font: 700 clamp(56px, 18.2vw, 300px)/0.78 var(--f-display); letter-spacing: -0.065em; text-align: center; white-space: nowrap; user-select: none; pointer-events: none;
-  background: linear-gradient(180deg, color-mix(in oklab, var(--ink) 20%, transparent) 0%, color-mix(in oklab, var(--ink) 3%, transparent) 75%); -webkit-background-clip: text; background-clip: text; color: transparent; margin-bottom: -0.1em; }
-.footer__bottom { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 18px; padding: 22px 0 30px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--mute); }
-.footer__legal { display: flex; flex-wrap: wrap; gap: 6px 18px; }
-.footer__legal a { text-decoration: none; color: var(--mute); }
-.footer__legal a:hover { color: var(--ink); }
-@media (max-width: 900px) { .footer__top { grid-template-columns: 1fr 1fr; } .footer__shop { grid-column: 1 / -1; } }
-@media (max-width: 560px) { .footer__shop { flex-wrap: wrap; } .footer__shop .btn { width: 100%; } }
+.appfoot { border-top: 1px solid var(--line); color: var(--mute); font-size: 13.5px; }
+.appfoot__inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding-block: 20px 24px; }
+.appfoot__links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.appfoot a { color: var(--mute); text-decoration: none; transition: color 0.2s; }
+.appfoot a:hover { color: var(--ink); }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } }
 .tile--week { grid-template-rows: auto 1fr auto; align-content: stretch; }

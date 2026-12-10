@@ -70,6 +70,7 @@ function h(tag, attrs, ...kids) {
 const ICONS = {
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   "arrow-right": '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  "arrow-left": '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   "chevron-left": '<path d="m15 6-6 6 6 6"/>',
   "chevron-right": '<path d="m9 6 6 6-6 6"/>',
   "chevron-down": '<path d="m6 9 6 6 6-6"/>',
@@ -267,7 +268,7 @@ $("resetForm").onsubmit = async e => {
   resetting = false;
   route();
 };
-$("signOut").onclick = async () => { await sb.signOut(); history.replaceState(null, "", location.pathname); route(); };
+for (const b of document.querySelectorAll("[data-signout]")) b.onclick = async () => { await sb.signOut(); history.replaceState(null, "", location.pathname); route(); };
 
 let resetting = false;
 
@@ -286,7 +287,7 @@ function setNav(page) {
     a.dataset.page === page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
 }
 function render(title, ...kids) {
-  document.title = title ? `${title} · My ThinkCalc` : "My ThinkCalc";
+  document.title = title ? `${title} · My ThinkCalc Dashboard` : "My ThinkCalc Dashboard";
   view.replaceChildren(...kids);
   reveal(view);
 }
@@ -311,18 +312,21 @@ function route() {
   unsaved = null;
   const inside = !!session && !resetting;
   for (const n of document.querySelectorAll("[data-nav]")) n.classList.toggle("hidden", !inside);
+  document.body.classList.toggle("is-app", inside);
   $("who").classList.toggle("hidden", !inside);
   $("guest").classList.toggle("hidden", inside);
-  if (resetting) { document.title = "New password · My ThinkCalc"; return showSection("resetView"); }
+  if (resetting) { document.title = "New password · My ThinkCalc Dashboard"; return showSection("resetView"); }
   if (!session) {
     const code = pendingCode();
     $("codeNote").classList.toggle("hidden", !code);
     if (code) $("codeNote").replaceChildren(icon("link"),
       h("span", {}, "Sign in or create an account to link your calculator: ", h("b", {}, code)));
-    document.title = "Sign in · My ThinkCalc";
+    document.title = "Sign in · My ThinkCalc Dashboard";
     return showSection("authView");
   }
-  $("whoEmail").textContent = session.user?.email ?? "";
+  const email = session.user?.email ?? "";
+  for (const e of document.querySelectorAll("[data-email]")) { e.textContent = email; e.title = email; }
+  for (const e of document.querySelectorAll("[data-avatar]")) e.textContent = (email[0] || "?").toUpperCase();
   showSection("app");
   const [, page, arg] = (location.hash || "#/overview").split("/");
   const id = ++renderId;
@@ -656,7 +660,7 @@ async function showChat(chatId, id) {
   rename.onclick = async () => {
     const t = await dialog({ title: "Rename chat", ok: "Save", input: { label: "Name", value: title.textContent, max: 80 } });
     if (!t) return;
-    try { const x = await api("POST", `/chats/${chatId}/title`, { title: t }); title.textContent = x.title; document.title = `${x.title} · My ThinkCalc`; }
+    try { const x = await api("POST", `/chats/${chatId}/title`, { title: t }); title.textContent = x.title; document.title = `${x.title} · My ThinkCalc Dashboard`; }
     catch (e) { setMsg(msg, e.message, "err"); }
   };
   const del = h("button", { class: "btn btn--danger btn--xs", type: "button" }, icon("trash"), "Delete");
@@ -754,7 +758,7 @@ async function showNote(noteId, id) {
       if (!savedId) history.replaceState(null, "", `#/notes/${x.id}`);
       savedId = x.id;
       heading.textContent = x.title;
-      document.title = `${x.title} · My ThinkCalc`;
+      document.title = `${x.title} · My ThinkCalc Dashboard`;
       del.classList.remove("hidden");
       setMsg(msg, "Saved. Your calculator shows it next time you open Revision notes.", "ok");
       announce("Note saved");
