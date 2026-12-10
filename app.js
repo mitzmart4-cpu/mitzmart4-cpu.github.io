@@ -74,6 +74,7 @@ const ICONS = {
   "chevron-left": '<path d="m15 6-6 6 6 6"/>',
   "chevron-right": '<path d="m9 6 6 6-6 6"/>',
   "chevron-down": '<path d="m6 9 6 6 6-6"/>',
+  "chevron-up": '<path d="m6 15 6-6 6 6"/>',
   calc: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><rect x="8" y="6" width="8" height="4" rx=".8"/><path d="M8.5 13.5h.01M12 13.5h.01M15.5 13.5h.01M8.5 17h.01M12 17h.01M15.5 17h.01"/>',
   chat: '<path d="M5 5h14v10H10l-5 4V5Z"/><path d="M9 9h6M9 12h4"/>',
   coin: '<circle cx="12" cy="12" r="8.5"/><path d="M14.5 8.5a3 3 0 0 0-5 2.2V16h6M8.5 13h5"/>',
@@ -334,6 +335,7 @@ function route() {
   if (page === "chats") { setNav("chats"); return showChats(id); }
   if (page === "notes" && arg) { setNav("notes"); return showNote(arg, id); }
   if (page === "notes") { setNav("notes"); return showNotes(id); }
+  if (page === "prompts") { setNav("prompts"); return showPrompts(id); }
   if (page === "activity") { setNav("activity"); return showActivity(id); }
   setNav("overview");
   return showOverview(id);
@@ -779,6 +781,115 @@ async function showNote(noteId, id) {
       heading),
     form);
   if (!savedId) title.focus();
+}
+
+// ---- Quick prompts (the calculator's "ideas" list: OK in an empty chat box) ----
+async function showPrompts(id) {
+  loading();
+  let r;
+  try { r = await api("GET", "/prompts"); } catch (e) { if (id === renderId) render("Prompts", errorCard(e)); return; }
+  if (id !== renderId) return;
+  let rows = r.prompts.map(p => ({ ...p }));
+  let clean = JSON.stringify(rows);
+  let custom = r.custom;
+  const list = h("ol", { class: "prompts" });
+  const preview = h("ol", { class: "prompt-preview__list" });
+  const msg = h("p", { class: "form-msg", role: "status" });
+  const status = h("span", { class: "chip" });
+  const add = h("button", { class: "btn btn--ghost btn--sm", type: "button" }, icon("plus"), "Add a prompt");
+  const save = h("button", { class: "btn btn--sm", type: "submit", form: "promptsForm" }, icon("check"), "Save");
+  const reset = h("button", { class: "text-btn", type: "button" }, "Go back to the standard prompts");
+  const dirty = () => {
+    unsaved = JSON.stringify(rows) !== clean ? "#/prompts" : null;
+    status.textContent = unsaved ? "Not saved yet" : custom ? "Your own prompts" : "Standard prompts";
+    status.classList.toggle("chip--warn", !!unsaved);
+    add.disabled = rows.length >= r.max;
+    add.title = add.disabled ? `Up to ${r.max} prompts` : "";
+    preview.replaceChildren(...rows.map((p, i) => h("li", { class: i === 0 ? "is-sel" : "" }, `${i + 1} ${p.label || "..."}`)));
+  };
+  const counter = (el, max) => {
+    const c = h("span", { class: "prompt__count mono" });
+    const upd = () => { c.textContent = `${el.value.length}/${max}`; };
+    el.addEventListener("input", upd); upd();
+    return c;
+  };
+  const draw = (focus) => {
+    list.replaceChildren(...rows.map((p, i) => {
+      const label = h("input", { class: "input", id: `pl${i}`, maxlength: String(r.max_label), autocomplete: "off",
+                                 placeholder: "e.g. Explain step by step" });
+      label.value = p.label;
+      const text = h("textarea", { class: "input prompt__text", id: `pt${i}`, maxlength: String(r.max_text), rows: "2",
+                                   placeholder: "What goes into the chat box, e.g. Explain that step by step." });
+      text.value = p.text;
+      label.addEventListener("input", () => { p.label = label.value; setMsg(msg, ""); dirty(); });
+      text.addEventListener("input", () => { p.text = text.value; setMsg(msg, ""); dirty(); });
+      const move = (d) => { [rows[i], rows[i + d]] = [rows[i + d], rows[i]]; draw(`${d < 0 ? "up" : "down"}${i + d}`); dirty(); };
+      const up = h("button", { class: "icon-btn", type: "button", "aria-label": `Move prompt ${i + 1} up`, id: `up${i}`, disabled: i === 0 }, icon("chevron-up"));
+      const down = h("button", { class: "icon-btn", type: "button", "aria-label": `Move prompt ${i + 1} down`, id: `down${i}`, disabled: i === rows.length - 1 }, icon("chevron-down"));
+      const del = h("button", { class: "icon-btn icon-btn--danger", type: "button", "aria-label": `Delete prompt ${i + 1}`, disabled: rows.length === 1 }, icon("trash"));
+      up.onclick = () => move(-1);
+      down.onclick = () => move(1);
+      del.onclick = () => { rows.splice(i, 1); draw(); dirty(); announce("Prompt removed"); };
+      return h("li", { class: "prompt" },
+        h("span", { class: "prompt__num mono", "aria-hidden": "true" }, String(i + 1)),
+        h("div", { class: "prompt__fields" },
+          h("div", { class: "field" }, h("label", { for: `pl${i}` }, "Name in the list ", counter(label, r.max_label)), label),
+          h("div", { class: "field" }, h("label", { for: `pt${i}` }, "Text it puts in the chat box ", counter(text, r.max_text)), text)),
+        h("div", { class: "prompt__tools" }, up, down, del));
+    }));
+    if (focus) $(focus)?.focus();
+  };
+  add.onclick = () => {
+    if (rows.length >= r.max) return;
+    rows.push({ label: "", text: "" });
+    draw(`pl${rows.length - 1}`); dirty();
+  };
+  reset.onclick = async () => {
+    const yes = await dialog({ title: "Use the standard prompts?", text: "Your own prompts are replaced by the four standard ones.", ok: "Use standard" });
+    if (!yes) return;
+    try {
+      const x = await api("POST", "/prompts/reset", {});
+      rows = x.prompts.map(p => ({ ...p })); clean = JSON.stringify(rows); custom = false;
+      draw(); dirty();
+      setMsg(msg, "Back to the standard prompts. Your calculator picks them up next time you open Ask ChatGPT.", "ok");
+    } catch (e) { setMsg(msg, e.message, "err"); }
+  };
+  const form = h("form", { class: "prompts-form", id: "promptsForm", novalidate: true },
+    list,
+    h("div", { class: "prompts-form__foot" }, add, reset),
+    msg);
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const bad = rows.findIndex(p => !p.label.trim() || !p.text.trim());
+    if (bad >= 0) { $(rows[bad].label.trim() ? `pt${bad}` : `pl${bad}`).focus(); return setMsg(msg, `Prompt ${bad + 1} needs a name and some text.`, "err"); }
+    busy(save, true);
+    try {
+      const x = await api("POST", "/prompts", { prompts: rows });
+      rows = x.prompts.map(p => ({ ...p })); clean = JSON.stringify(rows); custom = true;
+      draw(); dirty();
+      setMsg(msg, "Saved. Your calculator picks them up next time you open Ask ChatGPT.", "ok");
+      announce("Prompts saved");
+    } catch (err) { setMsg(msg, err.message, "err"); }
+    busy(save, false);
+  };
+  const onKey = e => {
+    if (!form.isConnected) return document.removeEventListener("keydown", onKey);
+    if (e.key.toLowerCase() === "s" && (e.ctrlKey || e.metaKey) && !$("dialog").open) { e.preventDefault(); form.requestSubmit(); }
+  };
+  document.addEventListener("keydown", onKey);
+  draw(); dirty();
+  render("Prompts",
+    pageHead("Prompts", "Quick prompts",
+      "The ideas list on your calculator. In Ask ChatGPT, press OK in an empty chat box, then pick one to put its text in the box.",
+      h("div", { class: "head-side head-side--row", "data-reveal": "" }, status, save)),
+    h("div", { class: "prompts-layout" },
+      h("div", { "data-reveal": "" }, form),
+      h("aside", { class: "prompt-preview", "data-reveal": "", "aria-label": "How it looks on the calculator" },
+        h("p", { class: "eyebrow" }, "On your calculator"),
+        h("div", { class: "lcd-panel" }, h("div", { class: "lcd-panel__inner" },
+          h("div", { class: "prompt-preview__screen" }, h("div", { class: "prompt-preview__title" }, "Quick prompts"), preview,
+            h("div", { class: "prompt-preview__hint" }, "OK: put in the box  AC: close")))),
+        h("p", { class: "small muted" }, `Up to ${r.max} prompts. Symbols like π and √ show as pi and sqrt on the calculator.`))));
 }
 
 // ---- Activity ----
