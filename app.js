@@ -94,6 +94,8 @@ const ICONS = {
   unlink: '<path d="M9 15l-2 2a3 3 0 0 1-4-4l3-3a3 3 0 0 1 4 0"/><path d="M15 9l2-2a3 3 0 0 1 4 4l-3 3a3 3 0 0 1-4 0"/><path d="M4 4l2 2M18 18l2 2"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   note: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h5"/>',
+  chip: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M10 10h4v4h-4zM9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M14 9l2 2"/>',
 };
 function icon(name) {
   const t = document.createElement("template");
@@ -336,6 +338,7 @@ function route() {
   if (page === "notes" && arg) { setNav("notes"); return showNote(arg, id); }
   if (page === "notes") { setNav("notes"); return showNotes(id); }
   if (page === "prompts") { setNav("prompts"); return showPrompts(id); }
+  if (page === "models") { setNav("models"); return showModels(id); }
   if (page === "activity") { setNav("activity"); return showActivity(id); }
   setNav("overview");
   return showOverview(id);
@@ -892,6 +895,105 @@ async function showPrompts(id) {
         h("p", { class: "small muted" }, `Up to ${r.max} prompts. Symbols like π and √ show as pi and sqrt on the calculator.`))));
 }
 
+// ---- AI models and your own API keys ----
+const PROVIDER_SHORT = { anthropic: "Claude", openai: "ChatGPT", google: "Gemini" };
+const KEY_WHERE = { anthropic: "your Anthropic Console account", openai: "your OpenAI platform account", google: "Google AI Studio" };
+async function showModels(id) {
+  loading();
+  let r;
+  try { r = await api("GET", "/ai"); } catch (e) { if (id === renderId) render("AI models", errorCard(e)); return; }
+  if (id !== renderId) return;
+  const msg = h("p", { class: "form-msg", role: "status" });
+  const keyMsg = h("p", { class: "form-msg", role: "status" });
+  const groups = h("div", { class: "models" });
+  const keys = h("div", { class: "keys" });
+  const current = () => r.model ?? r.standard;
+  const priceText = m => m.own ? "Free with your key" : m.pence < 0.1 ? "under 0.1p an answer" : `about ${m.pence < 1 ? m.pence.toFixed(1) : Math.round(m.pence)}p an answer`;
+
+  const drawModels = () => {
+    groups.replaceChildren(...r.providers.map(p => {
+      const ms = r.models.filter(m => m.provider === p.id);
+      return h("fieldset", { class: "model-group" },
+        h("legend", {}, PROVIDER_SHORT[p.id], h("span", { class: "muted small" }, " · " + p.name.replace(/ \(.*\)$/, ""))),
+        ...ms.map(m => {
+          const radio = h("input", { type: "radio", name: "model", value: m.id, id: `m-${m.id}`, disabled: !m.available });
+          radio.checked = current() === m.id;
+          radio.onchange = () => choose(m);
+          return h("label", { class: "model" + (m.available ? "" : " is-off"), for: `m-${m.id}` }, radio,
+            h("span", { class: "model__body" },
+              h("span", { class: "model__name" }, m.label, m.id === r.standard ? h("span", { class: "chip chip--sm" }, "Standard") : null),
+              h("span", { class: "model__desc" }, m.desc),
+              h("span", { class: "model__price mono" }, m.available ? priceText(m) : `Needs your own ${PROVIDER_SHORT[p.id]} key`)));
+        }));
+    }));
+  };
+  const choose = async m => {
+    setMsg(msg, "Saving...");
+    try {
+      r = await api("POST", "/ai/model", { model: m.id === r.standard ? null : m.id });
+      drawModels(); drawKeys();
+      setMsg(msg, `${m.label} answers new chats from now on. Change it for one chat in the chat menu on the calculator (SETTINGS).`, "ok");
+      announce(`${m.label} chosen`);
+    } catch (e) { drawModels(); setMsg(msg, e.message, "err"); }
+  };
+
+  const drawKeys = () => {
+    keys.replaceChildren(...r.providers.map(p => {
+      if (p.key) {
+        const remove = h("button", { class: "btn btn--ghost btn--sm", type: "button" }, icon("trash"), "Remove");
+        remove.onclick = async () => {
+          const yes = await dialog({ title: `Remove your ${PROVIDER_SHORT[p.id]} key?`, danger: true, ok: "Remove",
+            text: p.company ? `${PROVIDER_SHORT[p.id]} answers will use your ThinkCalc credit again.`
+                            : `${PROVIDER_SHORT[p.id]} models can't be used without a key. Chats using them switch to the standard model.` });
+          if (!yes) return;
+          busy(remove, true);
+          try { r = await api("POST", "/ai/key/delete", { provider: p.id }); drawModels(); drawKeys(); setMsg(keyMsg, "Key removed.", "ok"); }
+          catch (e) { busy(remove, false); setMsg(keyMsg, e.message, "err"); }
+        };
+        return h("div", { class: "key-card" },
+          h("div", { class: "key-card__head" }, icon("key"), h("strong", {}, PROVIDER_SHORT[p.id]),
+            h("span", { class: "chip chip--live" }, h("i"), "Your key")),
+          h("p", { class: "mono key-card__val" }, "•••• " + p.key.last4),
+          h("p", { class: "small muted" }, `Added ${new Date(p.key.added).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}. ${PROVIDER_SHORT[p.id]} answers are free here: ${p.name.split(" ")[0]} bills you.`),
+          remove);
+      }
+      const input = h("input", { class: "input mono", type: "password", id: `k-${p.id}`, autocomplete: "off", spellcheck: "false",
+                                 placeholder: "Paste your API key" });
+      const addBtn = h("button", { class: "btn btn--sm", type: "submit" }, icon("check"), "Check and save");
+      const form = h("form", { class: "key-card__form", novalidate: true },
+        h("label", { class: "label", for: `k-${p.id}` }, `${p.name.split(" ")[0]} API key`), input, addBtn);
+      form.onsubmit = async e => {
+        e.preventDefault();
+        if (!input.value.trim()) { input.focus(); return setMsg(keyMsg, "Paste the key first.", "err"); }
+        busy(addBtn, true); setMsg(keyMsg, `Checking it with ${p.name.split(" ")[0]}...`);
+        try {
+          r = await api("POST", "/ai/key", { provider: p.id, key: input.value.trim() });
+          input.value = "";
+          drawModels(); drawKeys();
+          setMsg(keyMsg, `Saved. ${PROVIDER_SHORT[p.id]} answers now use your key and cost nothing on ThinkCalc.`, "ok");
+          announce("Key saved");
+        } catch (err) { busy(addBtn, false); setMsg(keyMsg, err.message, "err"); }
+      };
+      return h("div", { class: "key-card" },
+        h("div", { class: "key-card__head" }, icon("key"), h("strong", {}, PROVIDER_SHORT[p.id]),
+          h("span", { class: "chip" }, p.company ? "Using ThinkCalc credit" : "Key needed")),
+        h("p", { class: "small muted" }, `Create a key in ${KEY_WHERE[p.id]}, then paste it here.`),
+        form);
+    }));
+  };
+  drawModels(); drawKeys();
+  render("AI models",
+    pageHead("AI models", "AI models",
+      "Choose which AI answers on your calculator. This is the default for new chats; you can switch one chat to another model in its menu on the calculator.",
+      h("div", { class: "head-side", "data-reveal": "" }, h("span", { class: "chip" }, "Now: " + (r.models.find(m => m.id === current())?.label ?? "")))),
+    h("section", { class: "models-section", "data-reveal": "", "aria-labelledby": "mh" },
+      h("h2", { id: "mh", class: "section-title" }, "Default model"), groups, msg),
+    h("section", { class: "models-section", "data-reveal": "", "aria-labelledby": "kh" },
+      h("h2", { id: "kh", class: "section-title" }, "Your own API keys"),
+      h("p", { class: "muted" }, "Have your own key? Answers with it are free on ThinkCalc: the AI company bills you directly. Keys are checked, stored encrypted, and never shown again (only the last 4 characters)."),
+      keys, keyMsg));
+}
+
 // ---- Activity ----
 async function showActivity(id) {
   loading();
@@ -901,7 +1003,7 @@ async function showActivity(id) {
   if (id !== renderId) return;
   const rows = [
     ...a.usage.map(u => ({ at: u.at, kind: "ai", icon: u.photo ? "camera" : "chat",
-                           what: (u.photo ? "Question with a photo" : "Question") + (/sonnet|opus/.test(u.model) ? " (Smart)" : ""),
+                           what: (u.photo ? "Question with a photo" : "Question") + (u.model_label ? ` · ${u.model_label}` : ""),
                            who: u.device_id, amount: "−" + pence(u.charged_micro), plus: false })),
     ...a.topups.map(t => ({ at: t.at, kind: "plus", icon: "coin", what: "Top-up", who: "", amount: "+" + pounds(t.amount_micro), plus: true })),
     ...s.grants.map(g => ({ at: g.at, kind: "plus", icon: "gift", what: "Welcome credit", who: g.device_id, amount: "+" + pounds(g.amount_micro), plus: true })),
