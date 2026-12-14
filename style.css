@@ -396,6 +396,24 @@ body.is-app .page-head .lede { font-size: 16.5px; }
 .chats-tools { display: flex; gap: 10px; margin-bottom: 18px; }
 .chats-tools .search { flex: 1; max-width: 520px; }
 .chatlist { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+/* Revision notes: calculator memory, and the download switch on each note */
+.membar { display: grid; gap: 10px; }
+.membar__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; }
+.membar__label { display: inline-flex; align-items: center; gap: 8px; font: 600 15px/1.2 var(--f-display); }
+.membar__label .icon { width: 18px; height: 18px; color: var(--accent-2); }
+.membar__text { color: var(--mute); }
+.membar__track { height: 10px; border-radius: 999px; background: color-mix(in oklab, var(--ink) 8%, transparent); overflow: hidden; }
+.membar__fill { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width 0.4s var(--ease-ui); }
+.membar__hint { margin: 0; }
+.noterow { position: relative; }
+.noterow .chatrow { padding-bottom: 58px; }
+.note-dl { position: absolute; left: 22px; bottom: 16px; display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--ink) 18%, transparent); background: transparent; color: var(--ink); font: 500 13px/1 var(--f-body, inherit); cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, color 0.2s; }
+.note-dl .icon { width: 15px; height: 15px; }
+.note-dl:hover { border-color: var(--accent-2); }
+.note-dl.is-on { background: color-mix(in oklab, var(--accent-2) 16%, transparent); border-color: color-mix(in oklab, var(--accent-2) 55%, transparent); color: var(--accent-2); }
+.note-dl.is-loading { opacity: 0.6; cursor: progress; }
 .chatrow { position: relative; display: grid; gap: 8px; padding: 20px 22px; border-radius: var(--r-l); text-decoration: none; color: var(--ink);
   background: linear-gradient(180deg, color-mix(in oklab, var(--surface) 92%, white 4%), var(--surface)); border: 1px solid var(--line);
   transition: border-color 0.2s var(--ease-ui), transform 0.2s var(--ease-ui), box-shadow 0.25s var(--ease-ui); }

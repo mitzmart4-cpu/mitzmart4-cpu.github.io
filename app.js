@@ -94,6 +94,7 @@ const ICONS = {
   unlink: '<path d="M9 15l-2 2a3 3 0 0 1-4-4l3-3a3 3 0 0 1 4 0"/><path d="M15 9l2-2a3 3 0 0 1 4 4l-3 3a3 3 0 0 1-4 0"/><path d="M4 4l2 2M18 18l2 2"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   note: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h5"/>',
+  download: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>',
   chip: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M10 10h4v4h-4zM9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M14 9l2 2"/>',
 };
@@ -698,16 +699,61 @@ async function showNotes(id) {
   add.onclick = () => r.notes.length >= r.max_notes
     ? setMsg(msg, `You can have up to ${r.max_notes} notes. Delete one to add another.`, "err")
     : (location.hash = "#/notes/new");
+  // Calculator memory: downloaded notes are kept on the calculator, to read without the internet.
+  const mem = r.memory;
+  const kb = sectors => sectors * mem.sector_bytes / 1024;
+  const size = sectors => kb(sectors) >= 1000 ? `${(kb(sectors) / 1024).toFixed(1)} MB` : `${Math.round(kb(sectors))} KB`;
+  const fill = h("span", { class: "membar__fill" });
+  const memText = h("span", { class: "membar__text mono small" });
+  const bar = h("div", { class: "membar", role: "meter", "aria-label": "Calculator memory used by downloaded notes",
+                         "aria-valuemin": "0", "aria-valuemax": String(mem.cap_sectors) },
+    h("div", { class: "membar__head" }, h("span", { class: "membar__label" }, icon("chip"), "Calculator memory"), memText),
+    h("div", { class: "membar__track" }, fill),
+    h("p", { class: "small muted membar__hint" },
+      "Downloaded notes are kept on your calculator, so you can read them without the internet. It updates them next time it's online."));
+  const showMem = () => {
+    const n = r.notes.filter(x => x.download).length;
+    fill.style.width = `${Math.min(100, (mem.used_sectors / mem.cap_sectors) * 100)}%`;
+    bar.setAttribute("aria-valuenow", String(mem.used_sectors));
+    memText.textContent = `${size(mem.used_sectors)} of ${size(mem.cap_sectors)} used · ${n} ${n === 1 ? "note" : "notes"} downloaded`;
+  };
+  const dlButton = n => {
+    const b = h("button", { class: "note-dl", type: "button" });
+    const show = () => {
+      b.replaceChildren(icon(n.download ? "check" : "download"), n.download ? "On calculator" : "Download");
+      b.classList.toggle("is-on", n.download);
+      b.setAttribute("aria-pressed", String(n.download));
+      b.title = n.download ? `Takes ${size(n.sectors)} of calculator memory. Click to remove it from the calculator.`
+                           : `Keep it on the calculator (${size(n.sectors)})`;
+    };
+    b.onclick = async () => {
+      busy(b, true);
+      setMsg(msg, "");
+      try {
+        const x = await api("POST", `/notes/${n.id}/download`, { on: !n.download });
+        n.download = x.download;
+        mem.used_sectors = x.memory.used_sectors;
+        announce(n.download ? `${n.title} downloaded` : `${n.title} removed from the calculator`);
+      } catch (e) { setMsg(msg, e.message, "err"); }
+      busy(b, false);
+      show();
+      showMem();
+    };
+    show();
+    return b;
+  };
+  showMem();
   render("Notes",
     pageHead("Notes", "Revision notes", "Write notes here and read them on your calculator, under Deck > Revision notes.",
       h("div", { class: "head-side", "data-reveal": "" }, add)),
+    ...(r.notes.length ? [h("div", { class: "card", "data-reveal": "" }, bar)] : []),
     msg,
     r.notes.length
-      ? h("ul", { class: "chatlist" }, r.notes.map(n => h("li", {}, h("a", { class: "chatrow", href: `#/notes/${n.id}` },
+      ? h("ul", { class: "chatlist" }, r.notes.map(n => h("li", { class: "noterow" }, h("a", { class: "chatrow", href: `#/notes/${n.id}` },
           h("div", { class: "chatrow__meta" }, h("span", {}, ago(n.updated)), h("span", {}, `· ${fmt(n.chars)} characters`)),
           h("h2", { class: "chatrow__title" }, n.title),
           n.preview ? h("p", { class: "chatrow__preview" }, n.preview) : null,
-          icon("chevron-right")))))
+          icon("chevron-right")), dlButton(n))))
       : h("div", { class: "card empty", "data-reveal": "" },
           h("span", { class: "tile__icon" }, icon("note")),
           h("h2", { class: "h3" }, "No notes yet"),
@@ -765,7 +811,9 @@ async function showNote(noteId, id) {
       heading.textContent = x.title;
       document.title = `${x.title} · My ThinkCalc Dashboard`;
       del.classList.remove("hidden");
-      setMsg(msg, "Saved. Your calculator shows it next time you open Revision notes.", "ok");
+      setMsg(msg, x.taken_off
+        ? "Saved. It's now too big to fit on the calculator with your other downloaded notes, so it was removed from the calculator."
+        : "Saved. Your calculator shows it next time you open Revision notes.", x.taken_off ? "err" : "ok");
       announce("Note saved");
     } catch (err) { setMsg(msg, err.message, "err"); }
     busy(save, false);
