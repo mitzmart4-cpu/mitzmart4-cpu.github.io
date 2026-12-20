@@ -51,6 +51,39 @@ const sb = {
   async signOut() { const t = session?.access_token; saveSession(null); if (t) authCall("POST", "/logout", null, t).catch(() => {}); },
 };
 
+// ---- "Sign in with an email code": the shop's own sign-in (Shopify customer accounts), one login for both ----
+// PKCE: the page sends the person to Shopify with a challenge; Shopify returns a code to /auth/callback; the
+// "shopify-login" function swaps it (with the verifier), checks Shopify's ID token and returns a session for the
+// Dashboard account with that email (made if there's none).
+const SHOP = window.DECK_CONFIG.SHOPIFY_LOGIN;
+const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const randomText = n => b64url(crypto.getRandomValues(new Uint8Array(n)));
+async function shopSignIn() {
+  const verifier = randomText(48), state = randomText(16), nonce = randomText(16);
+  const challenge = b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+  sessionStorage.setItem("shop_login", JSON.stringify({ verifier, state, nonce }));
+  const u = new URL(SHOP.AUTHORIZE_URL);
+  for (const [k, v] of Object.entries({
+    client_id: SHOP.CLIENT_ID, response_type: "code", scope: "openid email", redirect_uri: location.origin + "/auth/callback",
+    state, nonce, code_challenge: challenge, code_challenge_method: "S256",
+  })) u.searchParams.set(k, v);
+  location.assign(u.toString());
+}
+async function shopFinish(q) {
+  let saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem("shop_login") || "null"); } catch {}
+  sessionStorage.removeItem("shop_login");
+  if (q.get("error")) throw new Error(q.get("error") === "access_denied" ? "Sign-in was cancelled." : "That sign-in didn't work. Try again.");
+  if (!saved || !q.get("code") || q.get("state") !== saved.state) throw new Error("That sign-in link has expired. Try again.");
+  const res = await fetch(SUPABASE_URL + "/functions/v1/shopify-login", {
+    method: "POST", headers: { apikey: SUPABASE_ANON_KEY, "content-type": "application/json" },
+    body: JSON.stringify({ code: q.get("code"), code_verifier: saved.verifier, nonce: saved.nonce }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json.access_token) throw new Error(json.message || "That sign-in didn't work. Try again.");
+  saveSession(fromTokens(json));
+}
+
 // ---- Small helpers ----
 // Builds an element: h("div", {class: "x", onclick: f}, "text", child, ...). Text is never parsed as HTML.
 function h(tag, attrs, ...kids) {
@@ -69,6 +102,7 @@ function h(tag, attrs, ...kids) {
 // Line icons (the store's set: 24px grid, 1.75 stroke). Fixed strings only.
 const ICONS = {
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m4.5 7.5 7.5 5.5 7.5-5.5"/>',
   "arrow-right": '<path d="M5 12h14M13 6l6 6-6 6"/>',
   "arrow-left": '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   "chevron-left": '<path d="m15 6-6 6 6 6"/>',
@@ -199,6 +233,11 @@ function dialog({ title, text, ok = "OK", danger = false, input = null }) {
   });
 }
 
+// Back from the shop's sign-in (Shopify) at /auth/callback?code=…&state=…: kept for the start-up below, and the
+// address cleaned first, so the calculator link-code reader underneath never takes Shopify's code for one.
+const shopReturn = location.pathname === "/auth/callback" ? new URLSearchParams(location.search) : null;
+if (shopReturn) history.replaceState(null, "", "/");
+
 // A link code from the calculator's QR code (…/L/ABCD2345 or …/link?code=ABCD-2345) is kept until it's used.
 (() => {
   const q = new URLSearchParams(location.search);
@@ -235,6 +274,10 @@ function setTab(up) {
   $("forgot").classList.toggle("hidden", up);
   setMsg($("authMsg"), "");
 }
+$("shopBtn").onclick = async () => {
+  busy($("shopBtn"), true);
+  try { await shopSignIn(); } catch (err) { busy($("shopBtn"), false); setMsg($("shopMsg"), err.message, "err"); }
+};
 $("tabIn").onclick = () => setTab(false);
 $("tabUp").onclick = () => setTab(true);
 $("authForm").onsubmit = async e => {
@@ -1081,6 +1124,12 @@ async function showActivity(id) {
     saveSession(s);
     resetting = frag.get("type") === "recovery";
     history.replaceState(null, "", location.pathname + "#/overview");
+  } else if (shopReturn) {
+    route();
+    busy($("shopBtn"), true);
+    try { await shopFinish(shopReturn); }
+    catch (err) { setMsg($("shopMsg"), err.message, "err"); }
+    busy($("shopBtn"), false);
   } else if (location.hash.includes("error_description")) {
     const e = new URLSearchParams(location.hash.slice(1));
     history.replaceState(null, "", location.pathname);
