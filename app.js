@@ -265,9 +265,6 @@ function setTab(up) {
   signUp = up;
   $("tabIn").setAttribute("aria-selected", String(!up));
   $("tabUp").setAttribute("aria-selected", String(up));
-  $("authTitle").textContent = up ? "Create your account" : "Welcome back";
-  $("authSub").textContent = up ? "One account holds the balance, chats and passcode for every ThinkCalc you own."
-                                : "Sign in with the email you used for your ThinkCalc.";
   $("authBtn").textContent = up ? "Create account" : "Sign in";
   $("password").autocomplete = up ? "new-password" : "current-password";
   $("pwHint").hidden = !up;

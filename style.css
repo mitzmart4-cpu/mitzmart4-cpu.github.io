@@ -269,11 +269,17 @@ body.is-app .page-head .lede { font-size: 16.5px; }
 .segmented button[aria-selected="true"] { color: var(--ink); background: color-mix(in oklab, var(--ink) 10%, var(--surface)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 6px 18px -8px rgb(0 0 0 / 0.8); }
 .auth-form { display: grid; gap: 16px; }
 .shop-signin { display: grid; gap: 10px; }
-.shop-signin .btn .icon { width: 20px; height: 20px; }
+.shop-signin .btn .icon { width: 20px; height: 20px; flex: none; }
+/* "Sign in or sign up with email code" is too long for one line on narrow phones: let it wrap there. */
+.shop-signin .btn { white-space: normal; text-align: center; line-height: 1.25; padding-inline: 18px; }
 .shop-signin__note { margin: 0; font-size: 14px; color: var(--mute); text-align: center; }
 .shop-signin .form-msg:empty { display: none; }
-.or-rule { display: flex; align-items: center; gap: 14px; color: var(--mute); font-size: 13.5px; }
-.or-rule::before, .or-rule::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.pw-fallback > summary { list-style: none; cursor: pointer; width: max-content; margin: 2px auto 0; padding: 6px 4px;
+  color: var(--mute); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.pw-fallback > summary::-webkit-details-marker { display: none; }
+.pw-fallback > summary:hover { color: var(--ink, inherit); }
+.pw-fallback[open] > summary { margin-bottom: 14px; }
+.pw-fallback[open] { display: grid; gap: 16px; }
 .auth-form__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .text-btn { background: none; border: 0; padding: 4px 0; color: var(--mute); font-size: 14.5px; text-decoration: underline; text-underline-offset: 3px; }
 .text-btn:hover { color: var(--ink); }

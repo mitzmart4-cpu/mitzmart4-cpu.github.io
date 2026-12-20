@@ -87,15 +87,17 @@
         <div class="code-note hidden" id="codeNote" role="status"></div>
         <div class="card card--glass">
           <div class="card__head">
-            <h2 class="h2" id="authTitle">Welcome back</h2>
-            <p id="authSub">Sign in with the email you used for your ThinkCalc.</p>
+            <h2 class="h2" id="authTitle">Sign in or sign up</h2>
+            <p id="authSub">Use the email you ordered your ThinkCalc with. We'll email you a 6-digit code.</p>
           </div>
           <div class="shop-signin">
-            <button class="btn btn--block" type="button" id="shopBtn"><span data-icon="mail"></span> Sign in with an email code</button>
-            <p class="shop-signin__note">No password. The same sign-in as your orders on thinkcalc.co.uk.</p>
+            <button class="btn btn--block" type="button" id="shopBtn"><span data-icon="mail"></span> Sign in or sign up with email code</button>
+            <p class="shop-signin__note">No password needed. New here? The code creates your account. The same sign-in as on ThinkCalc Store (thinkcalc.co.uk).</p>
             <p class="form-msg" id="shopMsg" role="alert"></p>
           </div>
-          <div class="or-rule" role="separator"><span>or use a password</span></div>
+          <!-- Backup: password sign-in, for accounts that already have one and in case Shopify's sign-in is down. -->
+          <details class="pw-fallback" id="pwFallback">
+          <summary>Use a password instead</summary>
           <div class="segmented" role="tablist" aria-label="Sign in or create an account">
             <button id="tabIn" type="button" role="tab" aria-selected="true">Sign in</button>
             <button id="tabUp" type="button" role="tab" aria-selected="false">Create account</button>
@@ -115,6 +117,7 @@
             </div>
             <p class="form-msg" id="authMsg" role="alert"></p>
           </form>
+          </details>
         </div>
       </div>
     </div>
