@@ -95,50 +95,7 @@
             <p class="shop-signin__note">No password needed. New here? The code creates your account. The same sign-in as on ThinkCalc Store (thinkcalc.co.uk).</p>
             <p class="form-msg" id="shopMsg" role="alert"></p>
           </div>
-          <!-- Backup: password sign-in, for accounts that already have one and in case Shopify's sign-in is down. -->
-          <details class="pw-fallback" id="pwFallback">
-          <summary>Use a password instead</summary>
-          <div class="segmented" role="tablist" aria-label="Sign in or create an account">
-            <button id="tabIn" type="button" role="tab" aria-selected="true">Sign in</button>
-            <button id="tabUp" type="button" role="tab" aria-selected="false">Create account</button>
-          </div>
-          <form id="authForm" class="auth-form" novalidate>
-            <div class="field">
-              <label for="email">Email</label>
-              <input class="input" id="email" type="email" autocomplete="email" inputmode="email" required>
-            </div>
-            <div class="field">
-              <label for="password">Password <span class="muted" id="pwHint" hidden>(8 or more characters)</span></label>
-              <input class="input" id="password" type="password" autocomplete="current-password" minlength="8" required>
-            </div>
-            <button class="btn btn--block" type="submit" id="authBtn">Sign in</button>
-            <div class="auth-form__foot">
-              <button class="text-btn" type="button" id="forgot">Forgot password?</button>
-            </div>
-            <p class="form-msg" id="authMsg" role="alert"></p>
-          </form>
-          </details>
         </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Choosing a new password (from the reset email) -->
-  <section id="resetView" class="hidden">
-    <div class="page-width auth-single">
-      <div class="card card--glass">
-        <div class="card__head">
-          <p class="eyebrow">Password</p>
-          <h1 class="h2">Choose a new password</h1>
-        </div>
-        <form id="resetForm" class="auth-form">
-          <div class="field">
-            <label for="newPassword">New password (8 or more characters)</label>
-            <input class="input" id="newPassword" type="password" autocomplete="new-password" minlength="8" required>
-          </div>
-          <button class="btn btn--block" type="submit">Save password</button>
-          <p class="form-msg" id="resetMsg" role="alert"></p>
-        </form>
       </div>
     </div>
   </section>

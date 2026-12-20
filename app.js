@@ -37,17 +37,6 @@ async function accessToken() {
   return session.access_token;
 }
 const sb = {
-  async signIn(email, password) { saveSession(fromTokens(await authCall("POST", "/token?grant_type=password", { email, password }))); },
-  async signUp(email, password) {
-    const r = await authCall("POST", "/signup?redirect_to=" + encodeURIComponent(location.origin + "/"), { email, password });
-    if (r.access_token) { saveSession(fromTokens(r)); return "in"; }
-    // Email already registered: Supabase sends no email and returns a stand-in user with no identities.
-    const ids = (r.user ?? r).identities;
-    if (Array.isArray(ids) && ids.length === 0) return "exists";
-    return "confirm";
-  },
-  async recover(email) { await authCall("POST", "/recover?redirect_to=" + encodeURIComponent(location.origin + "/"), { email }); },
-  async setPassword(password) { await authCall("PUT", "/user", { password }, await accessToken()); },
   async signOut() { const t = session?.access_token; saveSession(null); if (t) authCall("POST", "/logout", null, t).catch(() => {}); },
 };
 
@@ -260,61 +249,11 @@ if (topupResult) history.replaceState(null, "", location.pathname + location.has
 // ---------------------------------------------------------------------------
 // Signing in
 // ---------------------------------------------------------------------------
-let signUp = false;
-function setTab(up) {
-  signUp = up;
-  $("tabIn").setAttribute("aria-selected", String(!up));
-  $("tabUp").setAttribute("aria-selected", String(up));
-  $("authBtn").textContent = up ? "Create account" : "Sign in";
-  $("password").autocomplete = up ? "new-password" : "current-password";
-  $("pwHint").hidden = !up;
-  $("forgot").classList.toggle("hidden", up);
-  setMsg($("authMsg"), "");
-}
 $("shopBtn").onclick = async () => {
   busy($("shopBtn"), true);
   try { await shopSignIn(); } catch (err) { busy($("shopBtn"), false); setMsg($("shopMsg"), err.message, "err"); }
 };
-$("tabIn").onclick = () => setTab(false);
-$("tabUp").onclick = () => setTab(true);
-$("authForm").onsubmit = async e => {
-  e.preventDefault();
-  const email = $("email").value.trim(), password = $("password").value;
-  if (!/^\S+@\S+\.\S+$/.test(email)) { $("email").focus(); return setMsg($("authMsg"), "Type your email address.", "err"); }
-  if (password.length < (signUp ? 8 : 1)) { $("password").focus(); return setMsg($("authMsg"), signUp ? "Use at least 8 characters for your password." : "Type your password.", "err"); }
-  busy($("authBtn"), true);
-  try {
-    if (signUp) {
-      const r = await sb.signUp(email, password);
-      if (r === "exists") {
-        setTab(false); // switch to Sign in, keeping the email typed in
-        setMsg($("authMsg"), "This email already has an account. Sign in instead, or use Forgot password?", "err");
-      } else if (r === "confirm")
-        setMsg($("authMsg"), "Check your email: click the link in it to confirm your account.", "ok");
-    } else await sb.signIn(email, password);
-    route();
-  } catch (err) { setMsg($("authMsg"), err.message, "err"); }
-  busy($("authBtn"), false);
-};
-$("forgot").onclick = async () => {
-  const email = $("email").value.trim();
-  if (!email) { $("email").focus(); return setMsg($("authMsg"), "Type your email first, then press Forgot password? again.", "err"); }
-  try {
-    await sb.recover(email);
-    setMsg($("authMsg"), "Check your email for a link to choose a new password.", "ok");
-  } catch (err) { setMsg($("authMsg"), err.message, "err"); }
-};
-$("resetForm").onsubmit = async e => {
-  e.preventDefault();
-  if ($("newPassword").value.length < 8) return setMsg($("resetMsg"), "Use at least 8 characters.", "err");
-  try { await sb.setPassword($("newPassword").value); }
-  catch (err) { return setMsg($("resetMsg"), err.message, "err"); }
-  resetting = false;
-  route();
-};
 for (const b of document.querySelectorAll("[data-signout]")) b.onclick = async () => { await sb.signOut(); history.replaceState(null, "", location.pathname); route(); };
-
-let resetting = false;
 
 // ---------------------------------------------------------------------------
 // Pages
@@ -323,7 +262,7 @@ const view = $("view");
 let renderId = 0; // a newer page replaces an older one still loading
 
 function showSection(id) {
-  for (const s of ["authView", "resetView", "app"]) $(s).classList.toggle("hidden", s !== id);
+  for (const s of ["authView", "app"]) $(s).classList.toggle("hidden", s !== id);
   reveal($(id));
 }
 function setNav(page) {
@@ -354,12 +293,11 @@ function errorCard(e) {
 
 function route() {
   unsaved = null;
-  const inside = !!session && !resetting;
+  const inside = !!session;
   for (const n of document.querySelectorAll("[data-nav]")) n.classList.toggle("hidden", !inside);
   document.body.classList.toggle("is-app", inside);
   $("who").classList.toggle("hidden", !inside);
   $("guest").classList.toggle("hidden", inside);
-  if (resetting) { document.title = "New password · My ThinkCalc Dashboard"; return showSection("resetView"); }
   if (!session) {
     const code = pendingCode();
     $("codeNote").classList.toggle("hidden", !code);
@@ -1111,7 +1049,8 @@ async function showActivity(id) {
           h("p", {}, `Questions you ask ${AI} on your calculator, top-ups and credits show up here.`))));
 }
 
-// Start: a link from a sign-up / password email lands here with the tokens after "#".
+// Start: an older link from a Supabase email (sign-up confirmation, from before the email-code sign-in) lands here
+// with the tokens after "#".
 (async () => {
   try { session = JSON.parse(localStorage.getItem("deck_session") || "null"); } catch { session = null; }
   const frag = new URLSearchParams(location.hash.startsWith("#access_token") ? location.hash.slice(1) : "");
@@ -1119,7 +1058,6 @@ async function showActivity(id) {
     const s = fromTokens({ access_token: frag.get("access_token"), refresh_token: frag.get("refresh_token"), expires_in: frag.get("expires_in") });
     try { const u = await authCall("GET", "/user", null, s.access_token); s.user = { id: u.id, email: u.email }; } catch {}
     saveSession(s);
-    resetting = frag.get("type") === "recovery";
     history.replaceState(null, "", location.pathname + "#/overview");
   } else if (shopReturn) {
     route();
@@ -1130,7 +1068,7 @@ async function showActivity(id) {
   } else if (location.hash.includes("error_description")) {
     const e = new URLSearchParams(location.hash.slice(1));
     history.replaceState(null, "", location.pathname);
-    setTimeout(() => setMsg($("authMsg"), e.get("error_description") || "That link didn't work.", "err"), 0);
+    setTimeout(() => setMsg($("shopMsg"), e.get("error_description") || "That link didn't work.", "err"), 0);
   }
   route();
 })();
