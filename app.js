@@ -161,6 +161,7 @@ async function api(method, path, body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const json = await res.json().catch(() => ({}));
+  if (res.status === 401) { saveSession(null); route(); } // signed out on the server: back to the sign-in page
   if (!res.ok) throw new Error(json.message || `Error ${res.status}`);
   return json;
 }
@@ -1049,17 +1050,12 @@ async function showActivity(id) {
           h("p", {}, `Questions you ask ${AI} on your calculator, top-ups and credits show up here.`))));
 }
 
-// Start: an older link from a Supabase email (sign-up confirmation, from before the email-code sign-in) lands here
-// with the tokens after "#".
+// Start. Sign-in details in the address ("#access_token=…", from old Supabase emails) are never used: a link like that
+// could sign someone in to an account that isn't theirs. The address is just cleaned.
 (async () => {
   try { session = JSON.parse(localStorage.getItem("deck_session") || "null"); } catch { session = null; }
-  const frag = new URLSearchParams(location.hash.startsWith("#access_token") ? location.hash.slice(1) : "");
-  if (frag.get("access_token")) {
-    const s = fromTokens({ access_token: frag.get("access_token"), refresh_token: frag.get("refresh_token"), expires_in: frag.get("expires_in") });
-    try { const u = await authCall("GET", "/user", null, s.access_token); s.user = { id: u.id, email: u.email }; } catch {}
-    saveSession(s);
-    history.replaceState(null, "", location.pathname + "#/overview");
-  } else if (shopReturn) {
+  if (/access_token=/.test(location.hash)) history.replaceState(null, "", location.pathname);
+  if (shopReturn) {
     route();
     busy($("shopBtn"), true);
     try { await shopFinish(shopReturn); }
