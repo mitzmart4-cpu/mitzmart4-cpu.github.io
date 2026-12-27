@@ -6,15 +6,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#04060B">
 <title>My ThinkCalc Dashboard</title>
-<meta name="description" content="Your ThinkCalc account: top up your AI credit, read your saved chats and look after your calculator's passcode.">
+<meta name="description" content="Your ThinkCalc account: top up your AI credit, read your saved chats and look after your ThinkCalc passcode.">
 <meta property="og:title" content="My ThinkCalc Dashboard">
 <meta property="og:description" content="Top up your credit, read your saved chats and change your passcode.">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="preload" href="/fonts/sora-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/geist-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
-<script>window.ThinkCalc = { aiName: "ChatGPT", credit: "£5" };</script>
+<script>window.ThinkCalc = { credit: "£5", deckSrc: "/lcd/deck.js" };</script>
 <script src="/lcd/lcd-fonts.js" defer></script>
+<script src="/lcd/casio-calc.js" defer></script>
 <script src="/lcd/lcd.js" defer></script>
 </head>
 <body>
@@ -25,12 +26,14 @@
   <div class="page-width header__inner">
     <a class="brand" href="#/overview" aria-label="My ThinkCalc Dashboard">
       <img src="/mark.svg" alt="" width="40" height="30">
-      <span class="brand__text" aria-hidden="true"><span class="brand__name">My Think<span>Calc</span></span><span class="brand__sub">Dashboard</span></span>
+      <span class="brand__text" aria-hidden="true" translate="no"><span class="brand__name">My Think<span>Calc</span></span><span class="brand__sub">Dashboard</span></span>
     </a>
     <div class="header__right">
       <div class="who hidden" id="who">
+        <a class="icon-btn" href="https://thinkcalc.co.uk/pages/manual" aria-label="User manual" title="User manual"><span data-icon="book"></span></a>
         <button class="btn btn--ghost btn--xs" data-signout type="button">Sign out</button>
       </div>
+      <select class="lang-pick" id="langPick" aria-label="Language" translate="no"></select>
       <div class="who" id="guest">
         <a class="header__shop" href="https://thinkcalc.co.uk"><span data-icon="arrow-left"></span>Back to shop</a>
       </div>
@@ -42,7 +45,7 @@
 <aside class="sidebar" id="sidebar" aria-label="Dashboard">
   <a class="brand" href="#/overview" aria-label="My ThinkCalc Dashboard">
     <img src="/mark.svg" alt="" width="40" height="30">
-    <span class="brand__text" aria-hidden="true"><span class="brand__name">My Think<span>Calc</span></span><span class="brand__sub">Dashboard</span></span>
+    <span class="brand__text" aria-hidden="true" translate="no"><span class="brand__name">My Think<span>Calc</span></span><span class="brand__sub">Dashboard</span></span>
   </a>
   <nav class="sidenav hidden" data-nav aria-label="Dashboard">
     <a href="#/overview" data-page="overview"><span data-icon="grid"></span>Overview</a>
@@ -50,10 +53,15 @@
     <a href="#/notes" data-page="notes"><span data-icon="note"></span>Notes</a>
     <a href="#/prompts" data-page="prompts"><span data-icon="spark"></span>Prompts</a>
     <a href="#/models" data-page="models"><span data-icon="chip"></span>AI models</a>
+    <a href="#/language" data-page="language"><span data-icon="globe"></span>Language</a>
     <a href="#/activity" data-page="activity"><span data-icon="pulse"></span>Activity</a>
+    <a href="https://thinkcalc.co.uk/pages/manual"><span data-icon="book"></span>User manual</a>
   </nav>
   <div class="sidebar__foot">
-    <a class="sidebar__shop" href="https://thinkcalc.co.uk"><span data-icon="arrow-left"></span>ThinkCalc shop</a>
+    <div class="sidebar__links">
+      <a class="sidebar__shop" href="https://thinkcalc.co.uk/pages/setup"><span data-icon="steps"></span>Getting started</a>
+      <a class="sidebar__shop" href="https://thinkcalc.co.uk"><span data-icon="arrow-left"></span>ThinkCalc shop</a>
+    </div>
     <div class="sidebar__who">
       <span class="sidebar__avatar" data-avatar aria-hidden="true"></span>
       <span class="sidebar__email" data-email></span>
@@ -63,6 +71,8 @@
 </aside>
 
 <main id="main" tabindex="-1">
+  <!-- Signed in: changes a calculator hasn't taken yet (drawn by app.js) -->
+  <div class="syncbar" id="syncBar" role="status" hidden></div>
   <!-- Signed out: sign in / create an account -->
   <section id="authView" class="hero hidden" aria-labelledby="authTitle">
     <div class="hero__bg" aria-hidden="true"></div>
@@ -70,15 +80,15 @@
       <div class="hero__copy">
         <p class="eyebrow" data-reveal>My ThinkCalc Dashboard</p>
         <h1 class="display" data-reveal style="--d:1">Your ThinkCalc, <span class="grad-text">on any screen.</span></h1>
-        <p class="lede" data-reveal style="--d:2">Top up your AI credit, read every chat and photo from your calculator, and look after its passcode.</p>
+        <p class="lede" data-reveal style="--d:2">Top up your AI credit, read every chat and photo from ThinkCalc, and look after its passcode.</p>
         <ul class="hero__list" data-reveal style="--d:3">
-          <li><span data-icon="coin"></span><span>One balance for all your calculators. Top up in seconds.</span></li>
-          <li><span data-icon="chat"></span><span>Every ChatGPT chat saved, with the photos you sent.</span></li>
+          <li><span data-icon="coin"></span><span>One balance for all your ThinkCalcs. Top up in seconds.</span></li>
+          <li><span data-icon="chat"></span><span>Every AI chat saved, with the photos you sent.</span></li>
           <li><span data-icon="lock"></span><span>Forgot your Deck passcode? See it or change it here.</span></li>
         </ul>
         <div class="hero__screen" data-reveal style="--d:4" aria-hidden="true">
           <div class="lcd-panel"><div class="lcd-panel__inner">
-            <tc-screen class="lcd lcd--wide" scene="chats" loop width="192" height="71"><canvas width="192" height="71"></canvas></tc-screen>
+            <tc-screen class="lcd lcd--wide" scene="chats" loop width="192" height="70"><canvas width="192" height="70"></canvas></tc-screen>
           </div></div>
         </div>
       </div>
@@ -106,22 +116,24 @@
 
 <!-- Signed in, phones: bottom tab bar -->
 <nav class="tabbar hidden" data-nav aria-label="Dashboard">
-  <a href="#/overview" data-page="overview"><span data-icon="grid"></span>Overview</a>
-  <a href="#/chats" data-page="chats"><span data-icon="chat"></span>Chats</a>
-  <a href="#/notes" data-page="notes"><span data-icon="note"></span>Notes</a>
-  <a href="#/prompts" data-page="prompts"><span data-icon="spark"></span>Prompts</a>
-  <a href="#/models" data-page="models"><span data-icon="chip"></span>Models</a>
-  <a href="#/activity" data-page="activity"><span data-icon="pulse"></span>Activity</a>
+  <a href="#/overview" data-page="overview"><span data-icon="grid"></span><span class="tabbar__t">Overview</span></a>
+  <a href="#/chats" data-page="chats"><span data-icon="chat"></span><span class="tabbar__t">Chats</span></a>
+  <a href="#/notes" data-page="notes"><span data-icon="note"></span><span class="tabbar__t">Notes</span></a>
+  <a href="#/prompts" data-page="prompts"><span data-icon="spark"></span><span class="tabbar__t">Prompts</span></a>
+  <a href="#/models" data-page="models"><span data-icon="chip"></span><span class="tabbar__t">Models</span></a>
+  <a href="#/activity" data-page="activity"><span data-icon="pulse"></span><span class="tabbar__t">Activity</span></a>
 </nav>
 
 <footer class="appfoot">
   <div class="page-width appfoot__inner">
-    <span>&copy; <span id="year">2026</span> ThinkCalc &middot; My ThinkCalc Dashboard</span>
+    <span translate="no">&copy; <span id="year">2026</span> ThinkCalc &middot; My ThinkCalc Dashboard</span>
     <nav class="appfoot__links" aria-label="Help and policies">
+      <a href="https://thinkcalc.co.uk/pages/manual">User manual</a>
       <a href="https://thinkcalc.co.uk/pages/setup">Getting started</a>
       <a href="https://thinkcalc.co.uk/pages/contact">Contact us</a>
       <a href="https://thinkcalc.co.uk/policies/privacy-policy">Privacy</a>
       <a href="https://thinkcalc.co.uk/policies/terms-of-service">Terms</a>
+      <a href="/licences.txt">Licences</a>
       <a href="https://thinkcalc.co.uk">Shop</a>
     </nav>
   </div>
@@ -131,6 +143,8 @@
 <div class="sr-only" id="announcer" aria-live="polite" aria-atomic="true"></div>
 
 <script src="/config.js"></script>
+<script src="/lang/list.js"></script>
+<script src="/i18n.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>
